@@ -1,0 +1,35 @@
+# Local development overrides
+# This file is gitignored — never commit it
+# Copy from .env.example and fill in your local values
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/ums_db
+    username: ums_user
+    password: ums_pass
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: true
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:9191/realms/ums-realm/protocol/openid-connect/certs
+
+keycloak:
+  auth-server-url: http://localhost:9191
+  realm: ums-realm
+  admin:
+    client-id: ums-admin
+    client-secret: r9NMceUc2zHiUDZlbwU7OcsBHRW6s93Z
+
+server:
+  port: 8089
+
+logging:
+  level:
+    com.x.ums: DEBUG
+    org.springframework.security: DEBUG
