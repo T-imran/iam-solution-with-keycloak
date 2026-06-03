@@ -22,7 +22,7 @@ spring:
       resourceserver:
         jwt:
           # Keycloak's public key endpoint — Spring Boot fetches and caches this automatically
-          jwks-uri: ${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/certs
+          jwk-set-uri: ${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/certs
 
 keycloak:
   auth-server-url: ${KEYCLOAK_URL}

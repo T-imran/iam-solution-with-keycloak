@@ -32,7 +32,7 @@ public class SecurityConfig {
                 )
 
                 // Keycloak JWT validation
-                // Spring Boot reads the jwks-uri from application.yml automatically
+                // Spring Boot reads the jwk-set-uri from application.yml automatically
                 .oauth2ResourceServer(oauth2 ->
                         oauth2.jwt(Customizer.withDefaults())
                 );
