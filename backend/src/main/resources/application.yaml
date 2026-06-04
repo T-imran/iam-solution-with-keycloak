@@ -27,6 +27,7 @@ spring:
 keycloak:
   auth-server-url: ${KEYCLOAK_URL}
   realm: ${KEYCLOAK_REALM}
+  scope: ${KEYCLOAK_SCOPE:openid profile email}
   admin:
     client-id: ${KEYCLOAK_ADMIN_CLIENT_ID}
     client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET}
@@ -38,3 +39,9 @@ logging:
   level:
     com.x.ums: INFO
     org.springframework.security: INFO
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html

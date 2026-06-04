@@ -13,6 +13,7 @@ public class KeycloakProperties {
 
     private String authServerUrl;
     private String realm;
+    private String scope = "openid profile email";
     private Admin admin = new Admin();
 
     @Getter

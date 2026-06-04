@@ -23,6 +23,14 @@ public final class KeycloakEndpoints {
                 + TOKEN_SEGMENT;
     }
 
+    public static String logoutUrl(KeycloakProperties properties) {
+        return properties.getAuthServerUrl()
+                + REALMS_SEGMENT
+                + properties.getRealm()
+                + PROTOCOL_SEGMENT
+                + "/logout";
+    }
+
     public static String adminUsersUrl(KeycloakProperties properties) {
         return properties.getAuthServerUrl()
                 + ADMIN_SEGMENT
