@@ -9,7 +9,7 @@ services:
     image: postgres:16
     container_name: ums-postgres
     ports:
-      - "5432:5432"
+      - "5433:5432"
     environment:
       POSTGRES_USER: ums_user
       POSTGRES_PASSWORD: ums_pass
