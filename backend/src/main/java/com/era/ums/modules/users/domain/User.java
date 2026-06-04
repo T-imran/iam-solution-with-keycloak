@@ -1,3 +1,6 @@
+/*
+LEGACY LOCAL-DB USER ENTITY (inactive)
+
 package com.era.ums.modules.users.domain;
 
 import com.era.ums.shared.enums.SyncStatus;
@@ -82,3 +85,4 @@ public class User {
     }
 }
 
+*/

@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -43,23 +42,23 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success(userService.listUsers()));
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<UserResponse>> getSingleUser(@PathVariable String id) {
-        UserResponse response = userService.getSingleUser(id);
+    @GetMapping("/{keycloakId}")
+    public ResponseEntity<ApiResponse<UserResponse>> getSingleUser(@PathVariable String keycloakId) {
+        UserResponse response = userService.getSingleUser(keycloakId);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
-    @PatchMapping("/{id}")
+    @PatchMapping("/{keycloakId}")
     public ResponseEntity<ApiResponse<UserResponse>> patchUser(
-            @PathVariable String id,
+            @PathVariable String keycloakId,
             @Valid @RequestBody UpdateUserRequest request) {
-        UserResponse response = userService.patchUser(id, request);
+        UserResponse response = userService.patchUser(keycloakId, request);
         return ResponseEntity.ok(ApiResponse.success(response, "User updated successfully"));
     }
 
-    @DeleteMapping("/{id}/disable")
-    public ResponseEntity<ApiResponse<String>> disableUser(@PathVariable String id) {
-        userService.disableUser(id);
-        return ResponseEntity.ok(ApiResponse.success("User soft-deleted and disabled successfully"));
+    @DeleteMapping("/{keycloakId}")
+    public ResponseEntity<ApiResponse<String>> disableUser(@PathVariable String keycloakId) {
+        userService.disableUser(keycloakId);
+        return ResponseEntity.ok(ApiResponse.success("User disabled successfully"));
     }
 }

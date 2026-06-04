@@ -1,17 +1,13 @@
 package com.era.ums.modules.users.service;
 
 import com.era.ums.infrastructure.keycloak.KeycloakSyncService;
-import com.era.ums.shared.enums.SyncStatus;
-import com.era.ums.modules.users.domain.User;
-import com.era.ums.modules.users.dto.BootstrapUserRequest;
+import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
 import com.era.ums.modules.users.dto.CreateUserRequest;
 import com.era.ums.modules.users.dto.UpdateUserRequest;
 import com.era.ums.modules.users.dto.UserResponse;
 import com.era.ums.modules.users.mapper.UserMapper;
-import com.era.ums.modules.users.repository.UserRepository;
 import com.era.ums.shared.auth.CurrentUser;
 import com.era.ums.shared.exception.DuplicateResourceException;
-import com.era.ums.shared.exception.KeycloakSyncException;
 import com.era.ums.shared.exception.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,118 +17,72 @@ import java.util.List;
 @Service
 public class UserService {
 
-    private final UserRepository userRepository;
-    private final UserMapper userMapper;
     private final KeycloakSyncService keycloakSyncService;
+    private final UserMapper userMapper;
 
-    public UserService(UserRepository userRepository, UserMapper userMapper, KeycloakSyncService keycloakSyncService) {
-        this.userRepository = userRepository;
-        this.userMapper = userMapper;
+    public UserService(KeycloakSyncService keycloakSyncService, UserMapper userMapper) {
         this.keycloakSyncService = keycloakSyncService;
+        this.userMapper = userMapper;
     }
 
     @Transactional
     public UserResponse createUser(CreateUserRequest request) {
-        if (userRepository.existsByUsername(request.getUsername())) {
-            throw new DuplicateResourceException("Username already exists: " + request.getUsername());
-        }
-
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new DuplicateResourceException("Email already exists: " + request.getEmail());
-        }
-
-        User savedUser = userRepository.save(userMapper.toEntity(request));
-
-        try {
-            String keycloakId = keycloakSyncService.createUser(request);
-            savedUser.setKeycloakId(keycloakId);
-            savedUser.setSyncStatus(SyncStatus.ACTIVE);
-            User activeUser = userRepository.save(savedUser);
-            return userMapper.toResponse(activeUser);
-        } catch (RuntimeException ex) {
-            savedUser.setSyncStatus(SyncStatus.FAILED);
-            userRepository.save(savedUser);
-            throw new KeycloakSyncException("User created in UMS but failed to sync with Keycloak", ex);
-        }
+        ensureNoKeycloakDuplicate(request.getUsername(), request.getEmail(), request.getMobileNumber());
+        String keycloakId = keycloakSyncService.createUser(request);
+        return userMapper.toResponse(keycloakSyncService.getUser(keycloakId));
     }
 
     public List<UserResponse> listUsers() {
-        return userRepository.findAllByOrderByCreatedAtDescIdDesc().stream()
+        return keycloakSyncService.listUsers().stream()
                 .map(userMapper::toResponse)
                 .toList();
     }
 
     // API may pass this as `id`, but it is treated as Keycloak user id.
     public UserResponse getSingleUser(String keycloakId) {
-        User user = findByKeycloakIdOrThrow(keycloakId);
-        return userMapper.toResponse(user);
+        return userMapper.toResponse(keycloakSyncService.getUser(keycloakId));
     }
 
     // API may pass this as `id`, but it is treated as Keycloak user id.
     @Transactional
     public UserResponse patchUser(String keycloakId, UpdateUserRequest request) {
-        User user = findByKeycloakIdOrThrow(keycloakId);
-
         if (!hasAnyPatchField(request)) {
             throw new IllegalArgumentException("At least one field must be provided for patch update");
         }
 
-        if (request.getUsername() != null && !request.getUsername().equals(user.getUsername())) {
-            if (userRepository.existsByUsernameAndIdNot(request.getUsername(), user.getId())) {
-                throw new DuplicateResourceException("Username already exists: " + request.getUsername());
-            }
-            user.setUsername(request.getUsername());
+        KeycloakUserRepresentation before = keycloakSyncService.getUser(keycloakId);
+
+        if (request.getUsername() != null && !request.getUsername().equals(before.getUsername())) {
+            ensureNoKeycloakDuplicate(request.getUsername(), before.getEmail(), readMobileNumber(before));
+        }
+        if (request.getEmail() != null && !request.getEmail().equals(before.getEmail())) {
+            ensureNoKeycloakDuplicate(before.getUsername(), request.getEmail(), readMobileNumber(before));
+        }
+        if (request.getMobileNumber() != null && !request.getMobileNumber().equals(readMobileNumber(before))) {
+            ensureNoKeycloakDuplicate(before.getUsername(), before.getEmail(), request.getMobileNumber());
         }
 
-        if (request.getEmail() != null && !request.getEmail().equals(user.getEmail())) {
-            if (userRepository.existsByEmailAndIdNot(request.getEmail(), user.getId())) {
-                throw new DuplicateResourceException("Email already exists: " + request.getEmail());
-            }
-            user.setEmail(request.getEmail());
-        }
-
-        if (request.getFirstName() != null) {
-            user.setFirstName(request.getFirstName());
-        }
-
-        if (request.getLastName() != null) {
-            user.setLastName(request.getLastName());
-        }
-
-        if (request.getIsActive() != null) {
-            user.setIsActive(request.getIsActive());
-        }
-
-        if (user.getKeycloakId() != null) {
-            keycloakSyncService.updateUser(user.getKeycloakId(), request);
-        }
-
-        User updated = userRepository.save(user);
-        return userMapper.toResponse(updated);
+        keycloakSyncService.updateUser(keycloakId, request);
+        return userMapper.toResponse(keycloakSyncService.getUser(keycloakId));
     }
 
     // API may pass this as `id`, but it is treated as Keycloak user id.
-    // Option B: soft delete locally + disable in Keycloak.
+    // Option B in Keycloak-only mode = disable in Keycloak.
     @Transactional
     public void disableUser(String keycloakId) {
-        User user = findByKeycloakIdOrThrow(keycloakId);
+        KeycloakUserRepresentation user = keycloakSyncService.getUser(keycloakId);
 
-        if (Boolean.FALSE.equals(user.getIsActive())) {
-           throw new IllegalStateException("User is already inactive: " + user.getUsername());
+        if (Boolean.FALSE.equals(user.getEnabled())) {
+            throw new IllegalStateException("User is already inactive: " + user.getUsername());
         }
 
-        if (user.getKeycloakId() != null) {
-            keycloakSyncService.disableUser(user.getKeycloakId());
-        }
-
-        user.setIsActive(false);
-        userRepository.save(user);
+        keycloakSyncService.disableUser(keycloakId);
     }
 
     public CurrentUser resolveCurrentUserByKeycloakId(String keycloakId) {
-        User user = findByKeycloakIdOrThrow(keycloakId);
+        KeycloakUserRepresentation user = keycloakSyncService.getUser(keycloakId);
 
-        if (!user.getIsActive()) {
+        if (Boolean.FALSE.equals(user.getEnabled())) {
             throw new ResourceNotFoundException("User is inactive: " + user.getUsername());
         }
 
@@ -142,41 +92,40 @@ public class UserService {
                 .email(user.getEmail())
                 .firstName(user.getFirstName())
                 .lastName(user.getLastName())
-                .keycloakId(user.getKeycloakId())
-                .isActive(user.getIsActive())
-                .syncStatus(user.getSyncStatus())
-                .createdAt(user.getCreatedAt())
+                .isActive(user.getEnabled())
+                .createdAt(userMapper.toResponse(user).getCreatedAt())
                 .build();
     }
 
-    @Transactional
-    public void bootstrapUserIfMissing(BootstrapUserRequest request) {
-        if (userRepository.findByKeycloakId(request.getKeycloakId()).isPresent()) {
-            return;
+    private void ensureNoKeycloakDuplicate(String username, String email, String mobileNumber) {
+        List<KeycloakUserRepresentation> users = keycloakSyncService.listUsers();
+        boolean usernameExists = users.stream().anyMatch(user -> username != null && username.equals(user.getUsername()));
+        boolean emailExists = users.stream().anyMatch(user -> email != null && email.equalsIgnoreCase(user.getEmail()));
+        boolean mobileExists = users.stream().anyMatch(user -> mobileNumber != null && mobileNumber.equals(readMobileNumber(user)));
+
+        if (usernameExists) {
+            throw new DuplicateResourceException("Username already exists: " + username);
+        }
+        if (emailExists) {
+            throw new DuplicateResourceException("Email already exists: " + email);
+        }
+        if (mobileExists) {
+            throw new DuplicateResourceException("Mobile number already exists: " + mobileNumber);
+        }
+    }
+
+    private String readMobileNumber(KeycloakUserRepresentation user) {
+        if (user.getAttributes() == null || user.getAttributes().get("mobileNumber") == null) {
+            return null;
         }
 
-        String idPrefix = request.getKeycloakId().length() >= 8
-                ? request.getKeycloakId().substring(0, 8)
-                : request.getKeycloakId();
+        Object value = user.getAttributes().get("mobileNumber");
+        if (value instanceof List<?> list && !list.isEmpty()) {
+            Object first = list.getFirst();
+            return first == null ? null : first.toString();
+        }
 
-        User newUser = User.builder()
-                .username(request.getUsername() != null ? request.getUsername() : "user-" + idPrefix)
-                .email(request.getEmail() != null ? request.getEmail() : "user-" + idPrefix + "@bootstrap")
-                .firstName(request.getFirstName() != null ? request.getFirstName() : "Bootstrap")
-                .lastName(request.getLastName() != null ? request.getLastName() : "User")
-                .keycloakId(request.getKeycloakId())
-                .isActive(true)
-                .syncStatus(SyncStatus.ACTIVE)
-                .build();
-
-        userRepository.save(newUser);
-    }
-
-    private User findByKeycloakIdOrThrow(String keycloakId) {
-        return userRepository.findByKeycloakId(keycloakId)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "User not found with keycloakId: " + keycloakId
-                ));
+        return value.toString();
     }
 
     private boolean hasAnyPatchField(UpdateUserRequest request) {

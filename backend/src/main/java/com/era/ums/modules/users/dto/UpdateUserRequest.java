@@ -22,6 +22,9 @@ public class UpdateUserRequest {
     @Size(max = 100, message = "Last name must be at most 100 characters")
     private String lastName;
 
+    @Size(max = 30, message = "Mobile number must be at most 30 characters")
+    private String mobileNumber;
+
     private Boolean isActive;
 }
 

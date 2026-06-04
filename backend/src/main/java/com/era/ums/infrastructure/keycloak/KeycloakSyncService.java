@@ -1,8 +1,11 @@
 package com.era.ums.infrastructure.keycloak;
 
+import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
 import com.era.ums.modules.users.dto.CreateUserRequest;
 import com.era.ums.modules.users.dto.UpdateUserRequest;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 @Service
 public class KeycloakSyncService {
@@ -21,6 +24,14 @@ public class KeycloakSyncService {
 
     public String createUser(CreateUserRequest request) {
         return keycloakAdminClient.createUser(request);
+    }
+
+    public List<KeycloakUserRepresentation> listUsers() {
+        return keycloakAdminClient.listUsers();
+    }
+
+    public KeycloakUserRepresentation getUser(String keycloakId) {
+        return keycloakAdminClient.getUser(keycloakId);
     }
 
     public void updateUser(String keycloakId, UpdateUserRequest request) {
