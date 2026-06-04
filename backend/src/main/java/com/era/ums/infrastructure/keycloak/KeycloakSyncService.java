@@ -41,4 +41,8 @@ public class KeycloakSyncService {
     public void disableUser(String keycloakId) {
         keycloakAdminClient.disableUser(keycloakId);
     }
+
+    public void resetPassword(String keycloakId, String newPassword, boolean temporary) {
+        keycloakAdminClient.resetPassword(keycloakId, newPassword, temporary);
+    }
 }

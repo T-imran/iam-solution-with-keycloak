@@ -204,4 +204,28 @@ public class KeycloakAdminClient {
             throw new KeycloakSyncException("Failed to get Keycloak admin token", ex);
         }
     }
+
+    public void resetPassword(String keycloakId, String newPassword, boolean temporary) {
+        String accessToken = getAdminAccessToken();
+        String resetPasswordUrl = KeycloakEndpoints.resetPasswordUrl(keycloakProperties, keycloakId);
+
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("type", "password");
+        payload.put("value", newPassword);
+        payload.put("temporary", temporary);
+
+        try {
+            restClient.put()
+                    .uri(resetPasswordUrl)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException("User not found in Keycloak with id: " + keycloakId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to reset password in Keycloak", ex);
+        }
+    }
 }
