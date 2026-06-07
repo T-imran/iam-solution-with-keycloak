@@ -26,9 +26,19 @@ public class KeycloakSyncService {
         return keycloakAdminClient.createUser(request);
     }
 
-    public List<KeycloakUserRepresentation> listUsers() {
-        return keycloakAdminClient.listUsers();
+
+    public List<KeycloakUserRepresentation> listUsers(String search,
+                                                      String username,
+                                                      String email,
+                                                      int page,
+                                                      int size) {
+        return keycloakAdminClient.listUsers(search, username, email, page, size);
     }
+
+    public int getUserCount(String search, String username, String email) {
+        return keycloakAdminClient.getUserCount(search, username, email);
+    }
+
 
     public KeycloakUserRepresentation getUser(String keycloakId) {
         return keycloakAdminClient.getUser(keycloakId);
@@ -40,5 +50,17 @@ public class KeycloakSyncService {
 
     public void disableUser(String keycloakId) {
         keycloakAdminClient.disableUser(keycloakId);
+    }
+
+    public boolean existsByUsername(String username) {
+        return keycloakAdminClient.existsByUsername(username);
+    }
+
+    public boolean existsByEmail(String email) {
+        return keycloakAdminClient.existsByEmail(email);
+    }
+
+    public boolean existsByMobileNumber(String mobileNumber) {
+        return keycloakAdminClient.existsByMobileNumber(mobileNumber);
     }
 }
