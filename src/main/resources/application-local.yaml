@@ -29,6 +29,10 @@ keycloak:
 server:
   port: 8089
 
+#ums:
+#  approval:
+#    user-creation-request: false   # flip to true when approval module is built
+
 logging:
   level:
     com.x.ums: DEBUG
