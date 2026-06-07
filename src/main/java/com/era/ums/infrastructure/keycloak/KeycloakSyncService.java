@@ -63,4 +63,8 @@ public class KeycloakSyncService {
     public boolean existsByMobileNumber(String mobileNumber) {
         return keycloakAdminClient.existsByMobileNumber(mobileNumber);
     }
+
+    public void resetPassword(String keycloakId, String newPassword, boolean temporary) {
+        keycloakAdminClient.resetPassword(keycloakId, newPassword, temporary);
+    }
 }
