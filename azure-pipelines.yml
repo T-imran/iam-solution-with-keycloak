@@ -1,0 +1,18 @@
+trigger:
+  branches:
+    include:
+      - test
+
+stages:
+  - stage: BuildAndDeploy
+    displayName: 'Build and deploy UMS backend'
+
+    jobs:
+      - job: Deploy
+        pool:
+          name: 'Default'
+        steps:
+          - script: |
+              cd /home/era/Scripts/ums
+              # ./ums-BE.sh "$(Build.SourceBranchName)"
+            displayName: "Run deployment script"
