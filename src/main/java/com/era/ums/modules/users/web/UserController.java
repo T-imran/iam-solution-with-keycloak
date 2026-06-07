@@ -42,23 +42,23 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success(userService.listUsers()));
     }
 
-    @GetMapping("/{keycloakId}")
-    public ResponseEntity<ApiResponse<UserResponse>> getSingleUser(@PathVariable String keycloakId) {
-        UserResponse response = userService.getSingleUser(keycloakId);
+    @GetMapping("/{userId}")
+    public ResponseEntity<ApiResponse<UserResponse>> getSingleUser(@PathVariable String userId) {
+        UserResponse response = userService.getSingleUser(userId);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
-    @PatchMapping("/{keycloakId}")
+    @PatchMapping("/{userId}")
     public ResponseEntity<ApiResponse<UserResponse>> patchUser(
-            @PathVariable String keycloakId,
+            @PathVariable String userId,
             @Valid @RequestBody UpdateUserRequest request) {
-        UserResponse response = userService.patchUser(keycloakId, request);
+        UserResponse response = userService.patchUser(userId, request);
         return ResponseEntity.ok(ApiResponse.success(response, "User updated successfully"));
     }
 
-    @DeleteMapping("/{keycloakId}")
-    public ResponseEntity<ApiResponse<String>> disableUser(@PathVariable String keycloakId) {
-        userService.disableUser(keycloakId);
+    @DeleteMapping("/{userId}")
+    public ResponseEntity<ApiResponse<String>> disableUser(@PathVariable String userId) {
+        userService.disableUser(userId);
         return ResponseEntity.ok(ApiResponse.success("User disabled successfully"));
     }
 }
