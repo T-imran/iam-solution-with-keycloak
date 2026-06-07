@@ -16,6 +16,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.net.URI;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,10 @@ public class KeycloakAdminClient {
 
     private final KeycloakProperties keycloakProperties;
     private final RestClient restClient;
+
+    private String cachedToken;
+    private Instant tokenExpiresAt;
+    private final Object tokenLock = new Object();
 
     public KeycloakAdminClient(KeycloakProperties keycloakProperties) {
         this.keycloakProperties = keycloakProperties;
@@ -39,6 +44,8 @@ public class KeycloakAdminClient {
         payload.put("email", request.getEmail());
         payload.put("firstName", request.getFirstName());
         payload.put("lastName", request.getLastName());
+        // Always create as enabled — access control happens through
+        // role assignment and approval flow, not account status at creation
         payload.put("enabled", true);
         payload.put("credentials", List.of(Map.of(
                 "type", "password",
@@ -97,6 +104,44 @@ public class KeycloakAdminClient {
             return users == null ? List.of() : users;
         } catch (RestClientException ex) {
             throw new KeycloakSyncException("Failed to list users from Keycloak", ex);
+        }
+    }
+
+    public List<KeycloakUserRepresentation> listUsers(String search,
+                                                      String username,
+                                                      String email,
+                                                      int page,
+                                                      int size) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminUsersListUrl(
+                keycloakProperties, search, username, email, page, size);
+
+        try {
+            List<KeycloakUserRepresentation> users = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return users == null ? List.of() : users;
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to list users from Keycloak", ex);
+        }
+    }
+
+    public int getUserCount(String search, String username, String email) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminUsersCountUrl(
+                keycloakProperties, search, username, email);
+
+        try {
+            Integer count = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(Integer.class);   // Keycloak returns a plain integer
+            return count == null ? 0 : count;
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to get user count from Keycloak", ex);
         }
     }
 
@@ -178,30 +223,108 @@ public class KeycloakAdminClient {
         }
     }
 
-    private String getAdminAccessToken() {
-        String tokenUrl = KeycloakEndpoints.tokenUrl(keycloakProperties);
-
-        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
-        form.add("grant_type", "client_credentials");
-        form.add("client_id", keycloakProperties.getAdmin().getClientId());
-        form.add("client_secret", keycloakProperties.getAdmin().getClientSecret());
+    public boolean existsByUsername(String username) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminUserSearchUrl(
+                keycloakProperties, "username", username);
 
         try {
-            Map<String, Object> response = restClient.post()
-                    .uri(tokenUrl)
-                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                    .body(form)
+            List<KeycloakUserRepresentation> users = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
                     .retrieve()
-                    .body(new ParameterizedTypeReference<>() {
-                    });
+                    .body(new ParameterizedTypeReference<>() {});
+            return users != null && !users.isEmpty();
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to check username existence", ex);
+        }
+    }
 
-            if (response == null || response.get("access_token") == null) {
-                throw new KeycloakSyncException("Keycloak token response did not include access_token");
+    public boolean existsByEmail(String email) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminUserSearchUrl(
+                keycloakProperties, "email", email);
+
+        try {
+            List<KeycloakUserRepresentation> users = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return users != null && !users.isEmpty();
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to check email existence", ex);
+        }
+    }
+
+
+    public boolean existsByMobileNumber(String mobileNumber) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminUserAttributeSearchUrl(
+                keycloakProperties, "mobileNumber", mobileNumber);
+
+        try {
+            List<KeycloakUserRepresentation> users = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return users != null && !users.isEmpty();
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to check mobile number existence", ex);
+        }
+    }
+
+    // TODO: replace with Spring OAuth2AuthorizedClientManager
+    // when the system matures and proper OAuth2 client registration
+    // config is warranted. Current synchronized approach is correct
+    // for single-instance deployment but will need revisiting for
+    // horizontal scaling (multiple instances need shared token cache,
+    // e.g. Redis).
+    private String getAdminAccessToken() {
+        synchronized (tokenLock) {
+            if (cachedToken != null
+                    && tokenExpiresAt != null
+                    && Instant.now().isBefore(tokenExpiresAt.minusSeconds(10))) {
+                return cachedToken;
             }
 
-            return response.get("access_token").toString();
-        } catch (RestClientException ex) {
-            throw new KeycloakSyncException("Failed to get Keycloak admin token", ex);
+            String tokenUrl = KeycloakEndpoints.tokenUrl(keycloakProperties);
+
+            MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+            form.add("grant_type", "client_credentials");
+            form.add("client_id", keycloakProperties.getAdmin().getClientId());
+            form.add("client_secret", keycloakProperties.getAdmin().getClientSecret());
+
+            try {
+                Map<String, Object> response = restClient.post()
+                        .uri(tokenUrl)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .body(form)
+                        .retrieve()
+                        .body(new ParameterizedTypeReference<>() {});
+
+                if (response == null || response.get("access_token") == null) {
+                    throw new KeycloakSyncException(
+                            "Keycloak token response did not include access_token");
+                }
+
+                int expiresIn = response.get("expires_in") != null
+                        ? Integer.parseInt(response.get("expires_in").toString())
+                        : 60;
+
+                cachedToken = response.get("access_token").toString();
+                tokenExpiresAt = Instant.now().plusSeconds(expiresIn);
+
+                return cachedToken;
+
+            } catch (RestClientException ex) {
+                cachedToken = null;
+                tokenExpiresAt = null;
+                throw new KeycloakSyncException(
+                        "Failed to get Keycloak admin token", ex);
+            }
         }
     }
 

@@ -1,6 +1,7 @@
 package com.era.ums.modules.users.mapper;
 
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
+import com.era.ums.modules.users.dto.CreateUserRequest;
 import com.era.ums.modules.users.dto.UserResponse;
 import org.springframework.stereotype.Component;
 
@@ -45,6 +46,18 @@ public class UserMapper {
 
     private boolean hasUpdatePasswordRequiredAction(KeycloakUserRepresentation user) {
         return user.getRequiredActions() != null && user.getRequiredActions().contains("UPDATE_PASSWORD");
+    }
+
+    public UserResponse toResponseFromRequest(CreateUserRequest request, String keycloakId) {
+        return UserResponse.builder()
+                .id(keycloakId)
+                .username(request.getUsername())
+                .email(request.getEmail())
+                .firstName(request.getFirstName())
+                .lastName(request.getLastName())
+                .mobileNumber(request.getMobileNumber())
+                .isActive(true)
+                .build();
     }
 
     /*

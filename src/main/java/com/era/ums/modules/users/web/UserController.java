@@ -5,19 +5,11 @@ import com.era.ums.modules.users.dto.UpdateUserRequest;
 import com.era.ums.modules.users.dto.UserResponse;
 import com.era.ums.modules.users.service.UserService;
 import com.era.ums.shared.response.ApiResponse;
+import com.era.ums.shared.response.PagedResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/users")
@@ -38,8 +30,23 @@ public class UserController {
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<UserResponse>>> listUsers() {
-        return ResponseEntity.ok(ApiResponse.success(userService.listUsers()));
+    public ResponseEntity<ApiResponse<PagedResponse<UserResponse>>> listUsers(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String username,
+            @RequestParam(required = false) String email,
+            @RequestParam(required = false, defaultValue = "0") int page,
+            @RequestParam(required = false, defaultValue = "20") int size) {
+
+        PagedResponse<UserResponse> result =
+                userService.listUsers(search, username, email, page, size);
+
+        return ResponseEntity.ok(ApiResponse.success(result));
+    }
+
+    @GetMapping("/suggest-password")
+    public ResponseEntity<ApiResponse<String>> suggestPassword() {
+        return ResponseEntity.ok(
+                ApiResponse.success(userService.generateSuggestedPassword()));
     }
 
     @GetMapping("/{keycloakId}")

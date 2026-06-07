@@ -9,9 +9,13 @@ import com.era.ums.modules.users.mapper.UserMapper;
 import com.era.ums.shared.auth.CurrentUser;
 import com.era.ums.shared.exception.DuplicateResourceException;
 import com.era.ums.shared.exception.ResourceNotFoundException;
+import com.era.ums.shared.response.PagedResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 @Service
@@ -28,19 +32,95 @@ public class UserService {
     @Transactional
     public UserResponse createUser(CreateUserRequest request) {
         ensureNoKeycloakDuplicate(request.getUsername(), request.getEmail(), request.getMobileNumber());
-        String keycloakId = keycloakSyncService.createUser(request);
-        return userMapper.toResponse(keycloakSyncService.getUser(keycloakId));
+
+//        if (umsApprovalConfig.getApproval().isUserCreationRequest()) {
+//            // In a real implementation, this would create a pending approval request entity
+//            // and return a response indicating the request is under review.
+//            throw new UnsupportedOperationException("User creation approval flow is not implemented yet");
+//        } else {
+            String keycloakId = keycloakSyncService.createUser(request);
+            return userMapper.toResponseFromRequest(request, keycloakId);
+//        }
+
+
     }
 
-    public List<UserResponse> listUsers() {
-        return keycloakSyncService.listUsers().stream()
+    public PagedResponse<UserResponse> listUsers(String search,
+                                                 String username,
+                                                 String email,
+                                                 int page,
+                                                 int size) {
+
+        // Run both calls — list and count use the same filters
+        // so results are consistent with each other
+        List<UserResponse> content = keycloakSyncService
+                .listUsers(search, username, email, page, size)
+                .stream()
                 .map(userMapper::toResponse)
                 .toList();
+
+        int totalElements = keycloakSyncService.getUserCount(search, username, email);
+
+        // Derive pagination metadata from what we know
+        int totalPages = size > 0
+                ? (int) Math.ceil((double) totalElements / size)
+                : 0;
+
+        boolean isLast = totalPages == 0 || page >= totalPages - 1;
+
+        return PagedResponse.<UserResponse>builder()
+                .content(content)
+                .page(page)
+                .size(size)
+                .totalElements(totalElements)
+                .totalPages(totalPages)
+                .last(isLast)
+                .build();
     }
 
     // API may pass this as `id`, but it is treated as Keycloak user id.
     public UserResponse getSingleUser(String keycloakId) {
         return userMapper.toResponse(keycloakSyncService.getUser(keycloakId));
+    }
+
+    // TODO: replace with password-policy-aware generation when that module exists
+    public String generateSuggestedPassword() {
+        // Generates a password that satisfies common policy requirements:
+        // uppercase, lowercase, digit, special char, minimum 12 length
+        // Policy-aware generation comes later when password policy module exists
+        String upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        String lower = "abcdefghijklmnopqrstuvwxyz";
+        String digits = "0123456789";
+        String special = "!@#$%^&*";
+        String all = upper + lower + digits + special;
+
+        SecureRandom random = new SecureRandom();
+        StringBuilder password = new StringBuilder();
+
+        // Guarantee at least one of each required type
+        password.append(upper.charAt(random.nextInt(upper.length())));
+        password.append(lower.charAt(random.nextInt(lower.length())));
+        password.append(digits.charAt(random.nextInt(digits.length())));
+        password.append(special.charAt(random.nextInt(special.length())));
+
+        // Fill remaining length
+        for (int i = 4; i < 12; i++) {
+            password.append(all.charAt(random.nextInt(all.length())));
+        }
+
+        // Shuffle so guaranteed chars aren't always at the start
+        List<Character> chars = new ArrayList<>();
+        for (char c : password.toString().toCharArray()) {
+            chars.add(c);
+        }
+        Collections.shuffle(chars, random);
+
+        StringBuilder result = new StringBuilder();
+        for (char c : chars) {
+            result.append(c);
+        }
+
+        return result.toString();
     }
 
     // API may pass this as `id`, but it is treated as Keycloak user id.
@@ -97,7 +177,7 @@ public class UserService {
                 .build();
     }
 
-    private void ensureNoKeycloakDuplicate(String username, String email, String mobileNumber) {
+    /* private void ensureNoKeycloakDuplicate(String username, String email, String mobileNumber) {
         List<KeycloakUserRepresentation> users = keycloakSyncService.listUsers();
         boolean usernameExists = users.stream().anyMatch(user -> username != null && username.equals(user.getUsername()));
         boolean emailExists = users.stream().anyMatch(user -> email != null && email.equalsIgnoreCase(user.getEmail()));
@@ -111,6 +191,23 @@ public class UserService {
         }
         if (mobileExists) {
             throw new DuplicateResourceException("Mobile number already exists: " + mobileNumber);
+        }
+    } */
+
+    private void ensureNoKeycloakDuplicate(String username,
+                                           String email,
+                                           String mobileNumber) {
+        if (username != null && keycloakSyncService.existsByUsername(username)) {
+            throw new DuplicateResourceException(
+                    "Username already exists: " + username);
+        }
+        if (email != null && keycloakSyncService.existsByEmail(email)) {
+            throw new DuplicateResourceException(
+                    "Email already exists: " + email);
+        }
+        if (mobileNumber != null && keycloakSyncService.existsByMobileNumber(mobileNumber)) {
+            throw new DuplicateResourceException(
+                    "Mobile number already exists: " + mobileNumber);
         }
     }
 
