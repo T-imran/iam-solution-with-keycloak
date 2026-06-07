@@ -41,4 +41,8 @@ public final class KeycloakEndpoints {
     public static String adminUserByIdUrl(KeycloakProperties properties, String keycloakId) {
         return adminUsersUrl(properties) + "/" + keycloakId;
     }
+
+    public static String resetPasswordUrl(KeycloakProperties properties, String keycloakId) {
+        return adminUserByIdUrl(properties, keycloakId) + "/reset-password";
+    }
 }
