@@ -1,12 +1,15 @@
 package com.era.ums.infrastructure.keycloak;
 
 import com.era.ums.modules.auth.dto.TokenResponse;
+import com.era.ums.shared.exception.InvalidCredentialsException;
 import com.era.ums.shared.exception.KeycloakSyncException;
+import com.era.ums.shared.exception.TemporaryPasswordRequiredException;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -64,6 +67,15 @@ public class KeycloakAuthClient {
         }
     }
 
+    public boolean isTemporaryPasswordChallenge(String username, String password) {
+        try {
+            login(username, password);
+            return false;
+        } catch (TemporaryPasswordRequiredException ex) {
+            return true;
+        }
+    }
+
     private TokenResponse exchangeToken(MultiValueMap<String, String> form, String tokenUrl) {
         try {
             Map<String, Object> response = restClient.post()
@@ -88,9 +100,38 @@ public class KeycloakAuthClient {
                     .refreshExpiresIn(toInteger(response.get("refresh_expires_in")))
                     .refreshTokenExpiresIn(toInteger(response.get("refresh_token_expires_in")))
                     .build();
+        } catch (HttpClientErrorException.BadRequest ex) {
+            if (isTemporaryPasswordRequired(ex)) {
+                throw new TemporaryPasswordRequiredException("Temporary password must be changed before login", ex);
+            }
+            if (isInvalidCredentials(ex)) {
+                throw new InvalidCredentialsException("Invalid user credentials", ex);
+            }
+
+            throw new KeycloakSyncException("Failed to request token from Keycloak", ex);
         } catch (RestClientException ex) {
             throw new KeycloakSyncException("Failed to request token from Keycloak", ex);
         }
+    }
+
+    private boolean isTemporaryPasswordRequired(HttpClientErrorException.BadRequest ex) {
+        String responseBody = ex.getResponseBodyAsString();
+        if (responseBody == null) {
+            return false;
+        }
+
+        return responseBody.contains("\"error\":\"invalid_grant\"")
+                && responseBody.contains("\"error_description\":\"Account is not fully set up\"");
+    }
+
+    private boolean isInvalidCredentials(HttpClientErrorException.BadRequest ex) {
+        String responseBody = ex.getResponseBodyAsString();
+        if (responseBody == null) {
+            return false;
+        }
+
+        return responseBody.contains("\"error\":\"invalid_grant\"")
+                && responseBody.contains("\"error_description\":\"Invalid user credentials\"");
     }
 
     private Integer toInteger(Object value) {

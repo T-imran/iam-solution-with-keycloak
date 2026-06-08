@@ -37,3 +37,9 @@ logging:
   level:
     com.x.ums: DEBUG
     org.springframework.security: DEBUG
+
+otp:
+  expiry-minutes: 5
+  max-attempts: 5
+  reset-window-minutes: 10
+  length: 6

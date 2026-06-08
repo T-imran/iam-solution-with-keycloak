@@ -3,6 +3,7 @@ package com.era.ums.infrastructure.keycloak;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
 import com.era.ums.modules.users.dto.CreateUserRequest;
 import com.era.ums.modules.users.dto.UpdateUserRequest;
+import com.era.ums.shared.enums.OtpRequestMethod;
 import com.era.ums.shared.exception.KeycloakSyncException;
 import com.era.ums.shared.exception.ResourceNotFoundException;
 import org.springframework.core.ParameterizedTypeReference;
@@ -11,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -20,6 +22,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Component
 public class KeycloakAdminClient {
@@ -105,6 +108,48 @@ public class KeycloakAdminClient {
         } catch (RestClientException ex) {
             throw new KeycloakSyncException("Failed to list users from Keycloak", ex);
         }
+    }
+
+    public KeycloakUserRepresentation getUserByUsername(String username) {
+        String accessToken = getAdminAccessToken();
+        String searchUsersUrl = UriComponentsBuilder
+                .fromUriString(KeycloakEndpoints.adminUsersUrl(keycloakProperties))
+                .queryParam("username", username)
+                .queryParam("exact", true)
+                .toUriString();
+
+        try {
+            List<KeycloakUserRepresentation> users = restClient.get()
+                    .uri(searchUsersUrl)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {
+                    });
+
+            if (users == null || users.isEmpty()) {
+                throw new ResourceNotFoundException("User not found with username: " + username);
+            }
+
+            return users.getFirst();
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException("User not found with username: " + username);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to fetch user from Keycloak by username", ex);
+        }
+    }
+
+    public Optional<KeycloakUserRepresentation> findUserByIdentifier(String identifier, OtpRequestMethod requestMethod) {
+        List<KeycloakUserRepresentation> users = listUsers();
+
+        if (requestMethod == OtpRequestMethod.EMAIL) {
+            return users.stream()
+                    .filter(user -> user.getEmail() != null && user.getEmail().equalsIgnoreCase(identifier))
+                    .findFirst();
+        }
+
+        return users.stream()
+                .filter(user -> identifier.equals(readMobileNumber(user)))
+                .findFirst();
     }
 
     public List<KeycloakUserRepresentation> listUsers(String search,
@@ -220,6 +265,46 @@ public class KeycloakAdminClient {
                     .toBodilessEntity();
         } catch (RestClientException ex) {
             throw new KeycloakSyncException("Failed to disable user in Keycloak", ex);
+        }
+    }
+
+    public void resetUserPassword(String keycloakId, String newPassword, boolean temporary) {
+        String accessToken = getAdminAccessToken();
+        String resetPasswordUrl = KeycloakEndpoints.adminUserResetPasswordUrl(keycloakProperties, keycloakId);
+        Map<String, Object> payload = Map.of(
+                "type", "password",
+                "value", newPassword,
+                "temporary", temporary
+        );
+
+        try {
+            restClient.put()
+                    .uri(resetPasswordUrl)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to reset user password in Keycloak", ex);
+        }
+    }
+
+    public void clearUpdatePasswordRequiredAction(String keycloakId) {
+        String accessToken = getAdminAccessToken();
+        String updateUserUrl = KeycloakEndpoints.adminUserByIdUrl(keycloakProperties, keycloakId);
+        Map<String, Object> payload = Map.of("requiredActions", List.of());
+
+        try {
+            restClient.put()
+                    .uri(updateUserUrl)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to clear required actions in Keycloak", ex);
         }
     }
 
@@ -350,5 +435,19 @@ public class KeycloakAdminClient {
         } catch (RestClientException ex) {
             throw new KeycloakSyncException("Failed to reset password in Keycloak", ex);
         }
+    }
+
+    private String readMobileNumber(KeycloakUserRepresentation user) {
+        if (user.getAttributes() == null || user.getAttributes().get("mobileNumber") == null) {
+            return null;
+        }
+
+        Object value = user.getAttributes().get("mobileNumber");
+        if (value instanceof List<?> list && !list.isEmpty()) {
+            Object first = list.getFirst();
+            return first == null ? null : first.toString();
+        }
+
+        return value.toString();
     }
 }

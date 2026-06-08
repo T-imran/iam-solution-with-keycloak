@@ -44,6 +44,12 @@ logging:
     com.x.ums: INFO
     org.springframework.security: INFO
 
+otp:
+  expiry-minutes: ${OTP_EXPIRY_MINUTES:5}
+  max-attempts: ${OTP_MAX_ATTEMPTS:5}
+  reset-window-minutes: ${OTP_RESET_WINDOW_MINUTES:10}
+  length: ${OTP_LENGTH:6}
+
 springdoc:
   api-docs:
     path: /v3/api-docs

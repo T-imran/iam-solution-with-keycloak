@@ -3,9 +3,11 @@ package com.era.ums.infrastructure.keycloak;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
 import com.era.ums.modules.users.dto.CreateUserRequest;
 import com.era.ums.modules.users.dto.UpdateUserRequest;
+import com.era.ums.shared.enums.OtpRequestMethod;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class KeycloakSyncService {
@@ -44,12 +46,24 @@ public class KeycloakSyncService {
         return keycloakAdminClient.getUser(keycloakId);
     }
 
+    public Optional<KeycloakUserRepresentation> findUserByIdentifier(String identifier, OtpRequestMethod requestMethod) {
+        return keycloakAdminClient.findUserByIdentifier(identifier, requestMethod);
+    }
+
     public void updateUser(String keycloakId, UpdateUserRequest request) {
         keycloakAdminClient.updateUser(keycloakId, request);
     }
 
     public void disableUser(String keycloakId) {
         keycloakAdminClient.disableUser(keycloakId);
+    }
+
+    public void resetUserPassword(String keycloakId, String newPassword, boolean temporary) {
+        keycloakAdminClient.resetUserPassword(keycloakId, newPassword, temporary);
+    }
+
+    public void clearUpdatePasswordRequiredAction(String keycloakId) {
+        keycloakAdminClient.clearUpdatePasswordRequiredAction(keycloakId);
     }
 
     public boolean existsByUsername(String username) {

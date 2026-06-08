@@ -50,6 +50,10 @@ public final class KeycloakEndpoints {
         return adminUsersUrl(properties) + "/" + keycloakId;
     }
 
+    public static String adminUserResetPasswordUrl(KeycloakProperties properties, String keycloakId) {
+        return adminUserByIdUrl(properties, keycloakId) + "/reset-password";
+    }
+
     public static String adminUserSearchUrl(KeycloakProperties props,
                                              String param, String value) {
         return adminUsersUrl(props) + "?" + param + "=" +

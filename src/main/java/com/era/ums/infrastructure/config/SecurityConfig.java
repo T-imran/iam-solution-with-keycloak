@@ -28,7 +28,15 @@ public class SecurityConfig {
                         // Health check endpoint — open (useful during setup)
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                        .requestMatchers("/api/auth/login", "/api/auth/refresh", "/api/auth/logout").permitAll()
+                        .requestMatchers(
+                                "/api/auth/login",
+                                "/api/auth/refresh",
+                                "/api/auth/logout",
+                                "/api/auth/reset-password",
+                                "/api/auth/forgot-password/request-otp",
+                                "/api/auth/forgot-password/verify-otp",
+                                "/api/auth/forgot-password/reset-password"
+                        ).permitAll()
                         // Everything else requires a valid JWT
                         .anyRequest().authenticated()
                 )
