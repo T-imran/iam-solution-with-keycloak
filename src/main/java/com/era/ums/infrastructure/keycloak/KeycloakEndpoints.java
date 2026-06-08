@@ -127,4 +127,12 @@ public final class KeycloakEndpoints {
     public static String resetPasswordUrl(KeycloakProperties properties, String keycloakId) {
         return adminUserByIdUrl(properties, keycloakId) + "/reset-password";
     }
+
+    public static String adminBruteForceStatusUrl(KeycloakProperties properties, String userId) {
+        return properties.getAuthServerUrl()
+                + ADMIN_SEGMENT
+                + properties.getRealm()
+                + "/attack-detection/brute-force/users/"
+                + userId;
+    }
 }

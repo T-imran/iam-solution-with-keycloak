@@ -437,6 +437,22 @@ public class KeycloakAdminClient {
         }
     }
 
+    public Map<String, Object> getBruteForceStatus(String userId) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminBruteForceStatusUrl(keycloakProperties, userId);
+
+        try {
+            Map<String, Object> status = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return status == null ? Map.of() : status;
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to fetch brute force status from Keycloak", ex);
+        }
+    }
+
     private String readMobileNumber(KeycloakUserRepresentation user) {
         if (user.getAttributes() == null || user.getAttributes().get("mobileNumber") == null) {
             return null;

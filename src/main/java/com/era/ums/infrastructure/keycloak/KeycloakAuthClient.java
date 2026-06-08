@@ -129,9 +129,10 @@ public class KeycloakAuthClient {
         if (responseBody == null) {
             return false;
         }
-
-        return responseBody.contains("\"error\":\"invalid_grant\"")
-                && responseBody.contains("\"error_description\":\"Invalid user credentials\"");
+        // Match any invalid_grant that isn't the temporary-password case (already checked above).
+        // "Account disabled", "Account temporarily disabled", "Invalid user credentials", etc.
+        // all flow back to AuthService so UserLoginValidationService can diagnose the real reason.
+        return responseBody.contains("\"error\":\"invalid_grant\"");
     }
 
     private Integer toInteger(Object value) {
