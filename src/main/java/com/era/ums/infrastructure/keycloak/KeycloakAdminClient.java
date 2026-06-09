@@ -17,6 +17,8 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import lombok.extern.slf4j.Slf4j;
+
 import java.net.URI;
 import java.time.Instant;
 import java.util.HashMap;
@@ -24,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+@Slf4j
 @Component
 public class KeycloakAdminClient {
 
@@ -434,6 +437,108 @@ public class KeycloakAdminClient {
             throw new ResourceNotFoundException("User not found in Keycloak with id: " + keycloakId);
         } catch (RestClientException ex) {
             throw new KeycloakSyncException("Failed to reset password in Keycloak", ex);
+        }
+    }
+
+    public Map<String, Object> getBruteForceConfig() {
+        String accessToken = getAdminAccessToken();
+        String realmUrl = KeycloakEndpoints.adminRealmUrl(keycloakProperties);
+
+        try {
+            Map<String, Object> realm = restClient.get()
+                    .uri(realmUrl)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+
+            if (realm == null) {
+                throw new KeycloakSyncException("Empty response from Keycloak realm settings");
+            }
+            return realm;
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to fetch realm settings from Keycloak", ex);
+        }
+    }
+
+    public void updateBruteForceConfig(Map<String, Object> config) {
+        String accessToken = getAdminAccessToken();
+        String realmUrl = KeycloakEndpoints.adminRealmUrl(keycloakProperties);
+
+        try {
+            // GET full realm first, then merge only brute force fields and PUT back
+            Map<String, Object> fullRealm = restClient.get()
+                    .uri(realmUrl)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+
+            if (fullRealm == null) {
+                throw new KeycloakSyncException("Failed to fetch realm before update");
+            }
+
+            // Merge brute force fields into the full realm
+            fullRealm.putAll(config);
+
+            restClient.put()
+                    .uri(realmUrl)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(fullRealm)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException ex) {
+            log.error("Keycloak realm PUT failed: {}", ex.getMessage());
+            throw new KeycloakSyncException("Failed to update brute force config in Keycloak", ex);
+        }
+    }
+
+    public Map<String, Object> getUserBruteForceStatus(String userId) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminBruteForceUserUrl(keycloakProperties, userId);
+
+        try {
+            Map<String, Object> status = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return status == null ? Map.of() : status;
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException("User not found in Keycloak with id: " + userId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to fetch brute force status from Keycloak", ex);
+        }
+    }
+
+    public void clearUserBruteForce(String userId) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminBruteForceUserUrl(keycloakProperties, userId);
+
+        try {
+            restClient.delete()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException("User not found in Keycloak with id: " + userId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to clear brute force lock for user in Keycloak", ex);
+        }
+    }
+
+    public void clearAllBruteForce() {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminBruteForceUsersUrl(keycloakProperties);
+
+        try {
+            restClient.delete()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to clear all brute force locks in Keycloak", ex);
         }
     }
 
