@@ -1,5 +1,6 @@
 package com.era.ums.infrastructure.keycloak;
 
+import com.era.ums.infrastructure.keycloak.dto.KeycloakSessionRepresentation;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
 import com.era.ums.modules.users.dto.CreateUserRequest;
 import com.era.ums.modules.users.dto.UpdateUserRequest;
@@ -80,6 +81,32 @@ public class KeycloakSyncService {
 
     public void resetPassword(String keycloakId, String newPassword, boolean temporary) {
         keycloakAdminClient.resetPassword(keycloakId, newPassword, temporary);
+    }
+
+    public void updateUserStatus(String keycloakId, boolean enabled) {
+        keycloakAdminClient.updateUserStatus(keycloakId, enabled);
+    }
+
+    public List<KeycloakSessionRepresentation> listClientSessions(String clientUuid,
+                                                                  int page,
+                                                                  int size) {
+        return keycloakAdminClient.listClientSessions(clientUuid, page, size);
+    }
+
+    public int getClientSessionCount(String clientUuid) {
+        return keycloakAdminClient.getClientSessionCount(clientUuid);
+    }
+
+    public List<KeycloakSessionRepresentation> listUserSessions(String keycloakId) {
+        return keycloakAdminClient.listUserSessions(keycloakId);
+    }
+
+    public void terminateSession(String sessionId) {
+        keycloakAdminClient.terminateSession(sessionId);
+    }
+
+    public void terminateAllUserSessions(String keycloakId) {
+        keycloakAdminClient.terminateAllUserSessions(keycloakId);
     }
 
     public java.util.Map<String, Object> getBruteForceConfig() {

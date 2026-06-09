@@ -29,6 +29,11 @@ keycloak:
 server:
   port: 8089
 
+app:
+  use-fixed-suggested-password: true
+  cors:
+    allowed-origins: 'http://localhost:4200,http://10.11.200.32:4200'
+
 #ums:
 #  approval:
 #    user-creation-request: false   # flip to true when approval module is built

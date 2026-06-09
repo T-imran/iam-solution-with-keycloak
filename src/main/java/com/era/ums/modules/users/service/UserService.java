@@ -10,6 +10,7 @@ import com.era.ums.shared.auth.CurrentUser;
 import com.era.ums.shared.exception.DuplicateResourceException;
 import com.era.ums.shared.exception.ResourceNotFoundException;
 import com.era.ums.shared.response.PagedResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +24,9 @@ public class UserService {
 
     private final KeycloakSyncService keycloakSyncService;
     private final UserMapper userMapper;
+
+    @Value("${app.use-fixed-suggested-password:false}")
+    private boolean useFixedSuggestedPassword;
 
     public UserService(KeycloakSyncService keycloakSyncService, UserMapper userMapper) {
         this.keycloakSyncService = keycloakSyncService;
@@ -38,6 +42,11 @@ public class UserService {
 //            // and return a response indicating the request is under review.
 //            throw new UnsupportedOperationException("User creation approval flow is not implemented yet");
 //        } else {
+
+            // set the password (temporary for first login) to a generated value that meets common password policies.
+            String temporaryPassword = generateSuggestedPassword();
+            request.setPassword(temporaryPassword);
+
             String keycloakId = keycloakSyncService.createUser(request);
             return userMapper.toResponseFromRequest(request, keycloakId);
 //        }
@@ -85,6 +94,11 @@ public class UserService {
 
     // TODO: replace with password-policy-aware generation when that module exists
     public String generateSuggestedPassword() {
+
+        if (useFixedSuggestedPassword) {
+            return "123456";
+        }
+
         // Generates a password that satisfies common policy requirements:
         // uppercase, lowercase, digit, special char, minimum 12 length
         // Policy-aware generation comes later when password policy module exists
@@ -148,15 +162,28 @@ public class UserService {
 
     // API may pass this as `id`, but it is treated as Keycloak user id.
     // Option B in Keycloak-only mode = disable in Keycloak.
+//    @Transactional
+//    public void disableUser(String keycloakId) {
+//        KeycloakUserRepresentation user = keycloakSyncService.getUser(keycloakId);
+//
+//        if (Boolean.FALSE.equals(user.getEnabled())) {
+//            throw new IllegalStateException("User is already inactive: " + user.getUsername());
+//        }
+//
+//        keycloakSyncService.disableUser(keycloakId);
+//    }
+
     @Transactional
-    public void disableUser(String keycloakId) {
+    public void updateUserStatus(String keycloakId, boolean enabled) {
         KeycloakUserRepresentation user = keycloakSyncService.getUser(keycloakId);
 
-        if (Boolean.FALSE.equals(user.getEnabled())) {
-            throw new IllegalStateException("User is already inactive: " + user.getUsername());
+        if (enabled && Boolean.FALSE.equals(user.getEnabled())) {
+            keycloakSyncService.updateUserStatus(keycloakId, true);
+        } else if (!enabled && Boolean.TRUE.equals(user.getEnabled())) {
+            keycloakSyncService.updateUserStatus(keycloakId, false);
+        } else {
+            throw new IllegalStateException("User is already " + (enabled ? "active" : "inactive") + ": " + user.getUsername());
         }
-
-        keycloakSyncService.disableUser(keycloakId);
     }
 
     public CurrentUser resolveCurrentUserByKeycloakId(String keycloakId) {

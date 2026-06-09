@@ -7,6 +7,7 @@ import com.era.ums.modules.credential.dto.BruteForceConfigResponse;
 import com.era.ums.modules.credential.dto.LockedUserResponse;
 import com.era.ums.modules.credential.dto.UserBruteForceStatusResponse;
 import com.era.ums.shared.auth.RoleValidator;
+import com.era.ums.shared.response.PagedResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -73,12 +74,12 @@ public class BruteForceService {
         log.info("Brute force lock cleared for all users");
     }
 
-    public List<LockedUserResponse> getLockedUsers() {
+    public PagedResponse<LockedUserResponse> getLockedUsers(int page, int size) {
         roleValidator.requireSuperAdmin();
 
         List<KeycloakUserRepresentation> allUsers = keycloakSyncService.listAllUsers();
 
-        return allUsers.stream()
+        List<LockedUserResponse> locked = allUsers.stream()
                 .map(user -> {
                     Map<String, Object> status = keycloakSyncService.getUserBruteForceStatus(user.getId());
                     if (Boolean.TRUE.equals(status.get("disabled"))) {
@@ -95,6 +96,20 @@ public class BruteForceService {
                 })
                 .filter(u -> u != null)
                 .toList();
+
+        int totalElements = locked.size();
+        int fromIndex = Math.min(page * size, totalElements);
+        int toIndex = Math.min(fromIndex + size, totalElements);
+        int totalPages = size > 0 ? (int) Math.ceil((double) totalElements / size) : 0;
+
+        return PagedResponse.<LockedUserResponse>builder()
+                .content(locked.subList(fromIndex, toIndex))
+                .page(page)
+                .size(size)
+                .totalElements(totalElements)
+                .totalPages(totalPages)
+                .last(toIndex >= totalElements)
+                .build();
     }
 
     private BruteForceConfigResponse mapToConfigResponse(Map<String, Object> realm) {

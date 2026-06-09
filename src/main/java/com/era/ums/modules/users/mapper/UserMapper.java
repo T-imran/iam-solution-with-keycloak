@@ -57,6 +57,8 @@ public class UserMapper {
                 .lastName(request.getLastName())
                 .mobileNumber(request.getMobileNumber())
                 .isActive(true)
+                .forceChangePassword(true)
+                .createdAt(Instant.now())
                 .build();
     }
 

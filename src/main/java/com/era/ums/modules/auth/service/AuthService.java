@@ -5,6 +5,7 @@ import com.era.ums.infrastructure.keycloak.KeycloakAdminClient;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
 import com.era.ums.modules.auth.dto.ForgotPasswordRequest;
 import com.era.ums.modules.auth.dto.ForgotPasswordResetRequest;
+import com.era.ums.modules.auth.dto.LoginFailureReason;
 import com.era.ums.modules.auth.dto.LoginRequest;
 import com.era.ums.modules.auth.dto.LoginResponse;
 import com.era.ums.modules.auth.dto.LogoutRequest;
@@ -15,7 +16,10 @@ import com.era.ums.modules.auth.dto.VerifyForgotPasswordOtpRequest;
 import com.era.ums.modules.auth.dto.VerifyForgotPasswordOtpResponse;
 import com.era.ums.modules.otp.service.OtpService;
 import com.era.ums.shared.exception.AccessDeniedException;
+import com.era.ums.shared.exception.AccountTemporarilyLockedException;
+import com.era.ums.shared.exception.InvalidCredentialsException;
 import com.era.ums.shared.exception.TemporaryPasswordRequiredException;
+import com.era.ums.shared.exception.UserDisabledException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -24,16 +28,19 @@ public class AuthService {
     private final KeycloakAuthClient keycloakAuthClient;
     private final KeycloakAdminClient keycloakAdminClient;
     private final TokenResourceAccessService tokenResourceAccessService;
+    private final UserLoginValidationService userLoginValidationService;
     private final OtpService otpService;
 
     public AuthService(
             KeycloakAuthClient keycloakAuthClient,
             KeycloakAdminClient keycloakAdminClient,
             TokenResourceAccessService tokenResourceAccessService,
+            UserLoginValidationService userLoginValidationService,
             OtpService otpService) {
         this.keycloakAuthClient = keycloakAuthClient;
         this.keycloakAdminClient = keycloakAdminClient;
         this.tokenResourceAccessService = tokenResourceAccessService;
+        this.userLoginValidationService = userLoginValidationService;
         this.otpService = otpService;
     }
 
@@ -63,6 +70,15 @@ public class AuthService {
                     .username(request.getUsername())
                     .clientId(request.getClientId())
                     .build();
+        } catch (InvalidCredentialsException ex) {
+            LoginFailureReason reason = userLoginValidationService.validateUserStatus(request.getUsername());
+            throw switch (reason) {
+                case USER_DISABLED -> new UserDisabledException(
+                        "Your account has been disabled. Please contact the administrator.");
+                case ACCOUNT_TEMPORARILY_LOCKED -> new AccountTemporarilyLockedException(
+                        "Too many failed login attempts. Please try again later.");
+                case INVALID_CREDENTIALS -> new InvalidCredentialsException("Invalid username or password");
+            };
         }
     }
 

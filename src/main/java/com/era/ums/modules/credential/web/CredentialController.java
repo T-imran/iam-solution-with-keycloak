@@ -22,7 +22,7 @@ public class CredentialController {
         this.credentialService = credentialService;
     }
 
-    @PutMapping("/users/{keycloakId}/reset-password")
+    @PutMapping("/users/{userId}/reset-password")
     public ResponseEntity<ApiResponse<ResetPasswordResponse>> resetPassword(
             @PathVariable String keycloakId,
             @Valid @RequestBody ResetPasswordRequest request) {
