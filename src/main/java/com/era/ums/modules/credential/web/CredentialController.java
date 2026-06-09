@@ -3,6 +3,7 @@ package com.era.ums.modules.credential.web;
 import com.era.ums.modules.credential.dto.ResetPasswordRequest;
 import com.era.ums.modules.credential.dto.ResetPasswordResponse;
 import com.era.ums.modules.credential.service.CredentialService;
+import com.era.ums.modules.credential.swagger.CredentialControllerDocs;
 import com.era.ums.shared.response.ApiResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -14,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/credentials")
-public class CredentialController {
+public class CredentialController implements CredentialControllerDocs {
 
     private final CredentialService credentialService;
 

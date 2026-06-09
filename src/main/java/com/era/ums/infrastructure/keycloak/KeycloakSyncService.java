@@ -108,4 +108,28 @@ public class KeycloakSyncService {
     public void terminateAllUserSessions(String keycloakId) {
         keycloakAdminClient.terminateAllUserSessions(keycloakId);
     }
+
+    public java.util.Map<String, Object> getBruteForceConfig() {
+        return keycloakAdminClient.getBruteForceConfig();
+    }
+
+    public void updateBruteForceConfig(java.util.Map<String, Object> config) {
+        keycloakAdminClient.updateBruteForceConfig(config);
+    }
+
+    public java.util.Map<String, Object> getUserBruteForceStatus(String userId) {
+        return keycloakAdminClient.getUserBruteForceStatus(userId);
+    }
+
+    public void clearUserBruteForce(String userId) {
+        keycloakAdminClient.clearUserBruteForce(userId);
+    }
+
+    public void clearAllBruteForce() {
+        keycloakAdminClient.clearAllBruteForce();
+    }
+
+    public java.util.List<KeycloakUserRepresentation> listAllUsers() {
+        return keycloakAdminClient.listUsers();
+    }
 }
