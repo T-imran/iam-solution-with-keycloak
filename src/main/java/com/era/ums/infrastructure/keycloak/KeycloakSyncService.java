@@ -1,5 +1,6 @@
 package com.era.ums.infrastructure.keycloak;
 
+import com.era.ums.infrastructure.keycloak.dto.KeycloakRoleRepresentation;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakSessionRepresentation;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
 import com.era.ums.modules.users.dto.CreateUserRequest;
@@ -131,5 +132,22 @@ public class KeycloakSyncService {
 
     public java.util.List<KeycloakUserRepresentation> listAllUsers() {
         return keycloakAdminClient.listUsers();
+    }
+
+
+    public void createClientRole(String clientUuid, String name, String description) {
+        keycloakAdminClient.createClientRole(clientUuid, name, description);
+    }
+
+    public List<KeycloakRoleRepresentation> listClientRoles(String clientUuid) {
+        return keycloakAdminClient.listClientRoles(clientUuid);
+    }
+
+    public KeycloakRoleRepresentation getClientRole(String clientUuid, String roleName) {
+        return keycloakAdminClient.getClientRole(clientUuid, roleName);
+    }
+
+    public void deleteClientRole(String clientUuid, String roleName) {
+        keycloakAdminClient.deleteClientRole(clientUuid, roleName);
     }
 }

@@ -1,12 +1,15 @@
 package com.era.ums.infrastructure.keycloak;
 
+import com.era.ums.infrastructure.keycloak.dto.KeycloakRoleRepresentation;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakSessionRepresentation;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
 import com.era.ums.modules.users.dto.CreateUserRequest;
 import com.era.ums.modules.users.dto.UpdateUserRequest;
 import com.era.ums.shared.enums.OtpRequestMethod;
+import com.era.ums.shared.exception.DuplicateResourceException;
 import com.era.ums.shared.exception.KeycloakSyncException;
 import com.era.ums.shared.exception.ResourceNotFoundException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -17,8 +20,6 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
-
-import lombok.extern.slf4j.Slf4j;
 
 import java.net.URI;
 import java.time.Instant;
@@ -737,6 +738,122 @@ public class KeycloakAdminClient {
         } catch (RestClientException ex) {
             throw new KeycloakSyncException(
                     "Failed to terminate sessions for user: " + keycloakId, ex);
+        }
+    }
+
+
+
+    /**
+     * Creates a client role (permission) in Keycloak.
+     * Permissions are non-composite client roles.
+     * composite is explicitly set to false to distinguish
+     * permissions from role bundles.
+     */
+    public void createClientRole(String clientUuid, String name, String description) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.clientRolesUrl(keycloakProperties, clientUuid);
+
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("name", name);
+        payload.put("description", description != null ? description : "");
+        payload.put("composite", false);  // permission = non-composite by definition
+
+        try {
+            restClient.post()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.Conflict ex) {
+            throw new DuplicateResourceException(
+                    "Permission already exists with name: " + name);
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "Client not found with uuid: " + clientUuid);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to create permission: " + name, ex);
+        }
+    }
+
+    /**
+     * Lists all client roles for a specific client.
+     * Returns both permissions (non-composite) and role bundles (composite).
+     * Filtering to permissions only happens in the service layer.
+     */
+    public List<KeycloakRoleRepresentation> listClientRoles(String clientUuid) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.clientRolesUrl(keycloakProperties, clientUuid);
+
+        try {
+            List<KeycloakRoleRepresentation> roles = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return roles == null ? List.of() : roles;
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "Client not found with uuid: " + clientUuid);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to list roles for client: " + clientUuid, ex);
+        }
+    }
+
+    /**
+     * Retrieves a single client role by name.
+     */
+    public KeycloakRoleRepresentation getClientRole(String clientUuid, String roleName) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.clientRoleByNameUrl(
+                keycloakProperties, clientUuid, roleName);
+
+        try {
+            KeycloakRoleRepresentation role = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(KeycloakRoleRepresentation.class);
+
+            if (role == null) {
+                throw new ResourceNotFoundException(
+                        "Permission not found with name: " + roleName);
+            }
+            return role;
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "Permission not found with name: " + roleName);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to fetch permission: " + roleName, ex);
+        }
+    }
+
+    /**
+     * Deletes a client role by name.
+     * Keycloak automatically removes this role from all users
+     * and composite roles that reference it.
+     */
+    public void deleteClientRole(String clientUuid, String roleName) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.clientRoleByNameUrl(
+                keycloakProperties, clientUuid, roleName);
+
+        try {
+            restClient.delete()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "Permission not found with name: " + roleName);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to delete permission: " + roleName, ex);
         }
     }
 }

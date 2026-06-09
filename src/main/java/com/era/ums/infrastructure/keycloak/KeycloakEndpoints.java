@@ -220,4 +220,31 @@ public final class KeycloakEndpoints {
                 + "/users/" + keycloakId
                 + "/logout";
     }
+
+
+    /**
+     * All client roles for a specific client.
+     * GET  /admin/realms/{realm}/clients/{clientUuid}/roles
+     * POST /admin/realms/{realm}/clients/{clientUuid}/roles
+     */
+    public static String clientRolesUrl(KeycloakProperties props, String clientUuid) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/clients/" + clientUuid
+                + "/roles";
+    }
+
+    /**
+     * Single client role by name.
+     * GET    /admin/realms/{realm}/clients/{clientUuid}/roles/{roleName}
+     * DELETE /admin/realms/{realm}/clients/{clientUuid}/roles/{roleName}
+     */
+    public static String clientRoleByNameUrl(KeycloakProperties props,
+                                             String clientUuid,
+                                             String roleName) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/clients/" + clientUuid
+                + "/roles/" + URLEncoder.encode(roleName, StandardCharsets.UTF_8);
+    }
 }
