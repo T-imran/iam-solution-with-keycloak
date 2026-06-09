@@ -2,6 +2,7 @@ package com.era.ums.modules.users.web;
 
 import com.era.ums.modules.users.dto.CreateUserRequest;
 import com.era.ums.modules.users.dto.UpdateUserRequest;
+import com.era.ums.modules.users.dto.UpdateUserStatusRequest;
 import com.era.ums.modules.users.dto.UserResponse;
 import com.era.ums.modules.users.service.UserService;
 import com.era.ums.shared.response.ApiResponse;
@@ -12,7 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/users")
+@RequestMapping("/app/v1/users")
 public class UserController {
 
     private final UserService userService;
@@ -63,9 +64,23 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success(response, "User updated successfully"));
     }
 
-    @DeleteMapping("/{userID}")
-    public ResponseEntity<ApiResponse<String>> disableUser(@PathVariable String userID) {
-        userService.disableUser(userID);
-        return ResponseEntity.ok(ApiResponse.success("User disabled successfully"));
+    @PatchMapping("/{userID}/status")
+    public ResponseEntity<ApiResponse<String>> updateUserStatus(
+            @PathVariable String keycloakId,
+            @Valid @RequestBody UpdateUserStatusRequest request) {
+
+        userService.updateUserStatus(keycloakId, request.getEnabled());
+
+        String message = Boolean.TRUE.equals(request.getEnabled())
+                ? "User enabled successfully"
+                : "User disabled successfully";
+
+        return ResponseEntity.ok(ApiResponse.success(null, message));
     }
+
+//    @DeleteMapping("/{userID}")
+//    public ResponseEntity<ApiResponse<String>> disableUser(@PathVariable String userID) {
+//        userService.disableUser(userID);
+//        return ResponseEntity.ok(ApiResponse.success("User disabled successfully"));
+//    }
 }
