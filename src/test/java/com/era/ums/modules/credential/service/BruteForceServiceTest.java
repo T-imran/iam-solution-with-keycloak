@@ -400,14 +400,15 @@ class BruteForceServiceTest {
             when(keycloakSyncService.getUserBruteForceStatus("id-2"))
                     .thenReturn(bruteForceStatus(false, 1, 1780914548033L));
 
-            List<LockedUserResponse> result = bruteForceService.getLockedUsers();
+            var result = bruteForceService.getLockedUsers(0, 20);
 
-            assertThat(result).hasSize(1);
-            assertThat(result.get(0).getUserId()).isEqualTo("id-1");
-            assertThat(result.get(0).getUsername()).isEqualTo("john");
-            assertThat(result.get(0).getEmail()).isEqualTo("john@test.com");
-            assertThat(result.get(0).getNumFailures()).isEqualTo(5);
-            assertThat(result.get(0).getLastFailure()).isNotNull();
+            assertThat(result.getContent()).hasSize(1);
+            assertThat(result.getContent().get(0).getUserId()).isEqualTo("id-1");
+            assertThat(result.getContent().get(0).getUsername()).isEqualTo("john");
+            assertThat(result.getContent().get(0).getEmail()).isEqualTo("john@test.com");
+            assertThat(result.getContent().get(0).getNumFailures()).isEqualTo(5);
+            assertThat(result.getContent().get(0).getLastFailure()).isNotNull();
+            assertThat(result.getTotalElements()).isEqualTo(1);
             verify(roleValidator).requireSuperAdmin();
         }
 
@@ -420,7 +421,7 @@ class BruteForceServiceTest {
             when(keycloakSyncService.getUserBruteForceStatus("id-1"))
                     .thenReturn(bruteForceStatus(false, 0, 0L));
 
-            assertThat(bruteForceService.getLockedUsers()).isEmpty();
+            assertThat(bruteForceService.getLockedUsers(0, 20).getContent()).isEmpty();
         }
 
         @Test
@@ -428,7 +429,7 @@ class BruteForceServiceTest {
         void shouldReturnEmptyListWhenNoUsers() {
             when(keycloakSyncService.listAllUsers()).thenReturn(List.of());
 
-            assertThat(bruteForceService.getLockedUsers()).isEmpty();
+            assertThat(bruteForceService.getLockedUsers(0, 20).getContent()).isEmpty();
             verify(keycloakSyncService, never()).getUserBruteForceStatus(any());
         }
 
@@ -438,7 +439,7 @@ class BruteForceServiceTest {
             doThrow(new AccessDeniedException("Access denied"))
                     .when(roleValidator).requireSuperAdmin();
 
-            assertThatThrownBy(() -> bruteForceService.getLockedUsers())
+            assertThatThrownBy(() -> bruteForceService.getLockedUsers(0, 20))
                     .isInstanceOf(AccessDeniedException.class);
 
             verify(keycloakSyncService, never()).listAllUsers();

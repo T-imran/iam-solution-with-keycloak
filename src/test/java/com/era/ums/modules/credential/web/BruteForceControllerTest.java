@@ -6,6 +6,7 @@ import com.era.ums.modules.credential.dto.LockedUserResponse;
 import com.era.ums.modules.credential.dto.UserBruteForceStatusResponse;
 import com.era.ums.modules.credential.service.BruteForceService;
 import com.era.ums.shared.exception.AccessDeniedException;
+import com.era.ums.shared.response.PagedResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -23,8 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -313,7 +313,7 @@ class BruteForceControllerTest {
     class GetLockedUsers {
 
         @Test
-        @DisplayName("should return 200 with list of locked users")
+        @DisplayName("should return 200 with paginated list of locked users")
         void shouldReturn200WithLockedUsers() throws Exception {
             List<LockedUserResponse> lockedUsers = List.of(
                     LockedUserResponse.builder()
@@ -326,21 +326,33 @@ class BruteForceControllerTest {
                             .build()
             );
 
-            when(bruteForceService.getLockedUsers()).thenReturn(lockedUsers);
+            PagedResponse<LockedUserResponse> pagedResponse = PagedResponse.<LockedUserResponse>builder()
+                    .content(lockedUsers)
+                    .page(0)
+                    .size(20)
+                    .totalElements(1)
+                    .totalPages(1)
+                    .last(true)
+                    .build();
+
+            when(bruteForceService.getLockedUsers(0, 20)).thenReturn(pagedResponse);
 
             mockMvc.perform(get(BASE_URL + "/users/locked").with(jwt()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.success").value(true))
-                    .andExpect(jsonPath("$.data[0].userId").value("id-1"))
-                    .andExpect(jsonPath("$.data[0].username").value("john"))
-                    .andExpect(jsonPath("$.data[0].numFailures").value(5));
+                    .andExpect(jsonPath("$.data.content[0].userId").value("id-1"))
+                    .andExpect(jsonPath("$.data.content[0].username").value("john"))
+                    .andExpect(jsonPath("$.data.content[0].numFailures").value(5))
+                    .andExpect(jsonPath("$.data.totalElements").value(1))
+                    .andExpect(jsonPath("$.data.totalPages").value(1))
+                    .andExpect(jsonPath("$.data.last").value(true));
         }
 
         @Test
         @DisplayName("should return 403 when service throws AccessDeniedException")
         void shouldReturn403WhenAccessDenied() throws Exception {
             doThrow(new AccessDeniedException("Access denied"))
-                    .when(bruteForceService).getLockedUsers();
+                    .when(bruteForceService).getLockedUsers(anyInt(), anyInt());
 
             mockMvc.perform(get(BASE_URL + "/users/locked").with(jwt()))
                     .andExpect(status().isForbidden());
