@@ -135,4 +135,77 @@ public final class KeycloakEndpoints {
                 + "/attack-detection/brute-force/users/"
                 + userId;
     }
+
+    /**
+     * All active sessions for a specific client with pagination.
+     * GET /admin/realms/{realm}/clients/{clientUuid}/user-sessions
+     *
+     * NOTE: Keycloak requires the internal client UUID here,
+     * NOT the clientId string (like "ums-backend").
+     * The frontend must pass the UUID from the client list.
+     */
+    public static String clientSessionsUrl(KeycloakProperties props,
+                                           String clientUuid,
+                                           int page,
+                                           int size) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/clients/" + clientUuid
+                + "/user-sessions"
+                + "?first=" + (page * size)
+                + "&max=" + size;
+    }
+
+    /**
+     * Count of active sessions for a specific client.
+     * GET /admin/realms/{realm}/clients/{clientUuid}/user-sessions/count
+     * Returns a plain integer.
+     */
+    public static String clientSessionsCountUrl(KeycloakProperties props,
+                                                String clientUuid) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/clients/" + clientUuid
+                + "/session-count";
+    }
+
+
+    /**
+     * All active sessions for a specific user.
+     * GET  /admin/realms/{realm}/users/{keycloakId}/sessions  → list
+     * DELETE /admin/realms/{realm}/users/{keycloakId}/sessions → terminate all
+     */
+    public static String userSessionsUrl(KeycloakProperties props, String keycloakId) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/users/" + keycloakId
+                + "/sessions";
+    }
+
+    /**
+     * Single session by ID.
+     * DELETE /admin/realms/{realm}/sessions/{sessionId}
+     */
+    public static String sessionByIdUrl(KeycloakProperties props, String sessionId) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/sessions/" + sessionId;
+    }
+
+    /**
+     * User logout endpoint — terminates all sessions for the user.
+     * @param props
+     * @param keycloakId
+     * @return
+     */
+
+    public static String userLogoutUrl(
+            KeycloakProperties props,
+            String keycloakId
+    ) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/users/" + keycloakId
+                + "/logout";
+    }
 }

@@ -1,5 +1,6 @@
 package com.era.ums.infrastructure.keycloak;
 
+import com.era.ums.infrastructure.keycloak.dto.KeycloakSessionRepresentation;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
 import com.era.ums.modules.users.dto.CreateUserRequest;
 import com.era.ums.modules.users.dto.UpdateUserRequest;
@@ -12,10 +13,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
 import java.time.Instant;
@@ -53,16 +54,19 @@ public class KeycloakAdminClient {
         payload.put("credentials", List.of(Map.of(
                 "type", "password",
                 "value", request.getPassword(),
-                "temporary", Boolean.TRUE.equals(request.getForceChangePassword())
-        )));
+                "temporary", true) // Boolean.TRUE.equals(request.getForceChangePassword()
+        ));
 
         if (request.getMobileNumber() != null && !request.getMobileNumber().isBlank()) {
             payload.put("attributes", Map.of("mobileNumber", List.of(request.getMobileNumber())));
         }
 
-        if (Boolean.TRUE.equals(request.getForceChangePassword())) {
-            payload.put("requiredActions", List.of("UPDATE_PASSWORD"));
-        }
+//        if (Boolean.TRUE.equals(request.getForceChangePassword())) {
+//            payload.put("requiredActions", List.of("UPDATE_PASSWORD"));
+//        }
+
+        // For simplicity, always require password update on first login since we generate a temporary password.
+        payload.put("requiredActions", List.of("UPDATE_PASSWORD"));
 
         String createUserUrl = KeycloakEndpoints.adminUsersUrl(keycloakProperties);
 
@@ -465,5 +469,169 @@ public class KeycloakAdminClient {
         }
 
         return value.toString();
+    }
+
+    /**
+     * Enables or disables a user in Keycloak.
+     * Keycloak automatically blocks login for disabled users.
+     * This is the single method for all status changes — no separate
+     * enable/disable methods needed since it's just a boolean toggle.
+     */
+    public void updateUserStatus(String keycloakId, boolean enabled) {
+
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminUserByIdUrl(keycloakProperties, keycloakId);
+
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("enabled", enabled);
+
+        try {
+            restClient.put()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "User not found in Keycloak with id: " + keycloakId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to update user status in Keycloak", ex);
+        }
+    }
+
+
+    /**
+     * Retrieves active sessions for a specific Keycloak client.
+     * clientUuid is the internal Keycloak UUID of the client —
+     * not the human-readable clientId string.
+     */
+    public List<KeycloakSessionRepresentation> listClientSessions(String clientUuid,
+                                                                  int page,
+                                                                  int size) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.clientSessionsUrl(
+                keycloakProperties, clientUuid, page, size);
+
+        try {
+            List<KeycloakSessionRepresentation> sessions = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return sessions == null ? List.of() : sessions;
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "Client not found in Keycloak with uuid: " + clientUuid);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to retrieve sessions for client: " + clientUuid, ex);
+        }
+    }
+
+    /**
+     * Total count of active sessions for a specific client.
+     * Used to build accurate pagination metadata.
+     * Returns a plain integer — Keycloak does not wrap it in JSON.
+     */
+    public int getClientSessionCount(String clientUuid) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.clientSessionsCountUrl(
+                keycloakProperties, clientUuid);
+
+        try {
+            // 1. Read the response as a Map instead of an Integer
+            Map<String, Integer> response = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {
+                    });
+
+            // 2. Extract the "count" property from the JSON object
+            return (response != null && response.containsKey("count")) ? response.get("count") : 0;
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "Client not found in Keycloak with uuid: " + clientUuid);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to get session count for client: " + clientUuid, ex);
+        }
+    }
+
+
+    /**
+     * Retrieves active sessions for a specific user with pagination.
+     * Pagination is offset-based (first/max) to match other list endpoints.
+     */
+    public List<KeycloakSessionRepresentation> listUserSessions(String keycloakId) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.userSessionsUrl(keycloakProperties, keycloakId);
+
+        try {
+            List<KeycloakSessionRepresentation> sessions = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return sessions == null ? List.of() : sessions;
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "User not found in Keycloak with id: " + keycloakId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to retrieve sessions for user: " + keycloakId, ex);
+        }
+    }
+
+
+    /**
+     * Terminates a single session by its session ID.
+     * Keycloak immediately invalidates the token.
+     * The user must re-authenticate to regain access.
+     */
+    public void terminateSession(String sessionId) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.sessionByIdUrl(keycloakProperties, sessionId);
+
+        try {
+            restClient.delete()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "Session not found with id: " + sessionId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to terminate session: " + sessionId, ex);
+        }
+    }
+
+    /**
+     * Terminates ALL active sessions for a specific user.
+     * Equivalent to forced logout across all devices.
+     * The user must re-authenticate to regain access.
+     */
+    public void terminateAllUserSessions(String keycloakId) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.userLogoutUrl(keycloakProperties, keycloakId);
+
+        try {
+            restClient.post()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "User not found in Keycloak with id: " + keycloakId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to terminate sessions for user: " + keycloakId, ex);
+        }
     }
 }
