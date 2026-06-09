@@ -35,6 +35,10 @@ keycloak:
 server:
   port: ${SERVER_PORT:8089}
 
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
+
 #ums:
 #  approval:
 #    user-creation-request: false   # flip to true when approval module is built
