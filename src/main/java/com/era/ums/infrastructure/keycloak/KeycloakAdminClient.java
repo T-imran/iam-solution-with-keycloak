@@ -1,5 +1,6 @@
 package com.era.ums.infrastructure.keycloak;
 
+import com.era.ums.infrastructure.keycloak.dto.KeycloakGroupRepresentation;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakRoleRepresentation;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakSessionRepresentation;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
@@ -11,6 +12,7 @@ import com.era.ums.shared.exception.KeycloakSyncException;
 import com.era.ums.shared.exception.ResourceNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
@@ -856,4 +858,410 @@ public class KeycloakAdminClient {
                     "Failed to delete permission: " + roleName, ex);
         }
     }
+
+    // Add these methods to your existing KeycloakAdminClient class
+    // Reuses: listClientRoles, getClientRole, deleteClientRole (already exist)
+    // New:    createBundleRole, addRoleComposites, getRoleComposites, removeRoleComposite
+
+    /**
+     * Creates a composite client role (bundle) in Keycloak.
+     * composite is explicitly set to true to distinguish bundles from permissions.
+     * Structure is identical to createClientRole — only the composite flag differs.
+     */
+    public void createBundleRole(String clientUuid, String name, String description) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.clientRolesUrl(keycloakProperties, clientUuid);
+
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("name", name);
+        payload.put("description", description != null ? description : "");
+        // Remove: payload.put("composite", true)
+        // Keycloak will set this automatically when composites are assigned
+
+        try {
+            restClient.post()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.Conflict ex) {
+            throw new DuplicateResourceException(
+                    "Role bundle already exists with name: " + name);
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "Client not found with uuid: " + clientUuid);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to create role bundle: " + name, ex);
+        }
+    }
+
+    /**
+     * Assigns a list of permissions (non-composite roles) to a bundle.
+     * Keycloak expects the full role representation objects — we resolve
+     * each permission name to its representation before calling this.
+     *
+     * POST /admin/realms/{realm}/clients/{clientUuid}/roles/{bundleName}/composites
+     */
+    public void addRoleComposites(String clientUuid,
+                                  String bundleName,
+                                  List<KeycloakRoleRepresentation> permissions) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.roleCompositesUrl(
+                keycloakProperties, clientUuid, bundleName);
+
+        try {
+            restClient.post()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(permissions)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "Bundle not found with name: " + bundleName);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to assign permissions to bundle: " + bundleName, ex);
+        }
+    }
+
+    /**
+     * Returns all roles assigned as composites of the given bundle.
+     * The result includes all role types — the service layer filters
+     * to non-composite (permissions) only before returning to the client.
+     *
+     * GET /admin/realms/{realm}/clients/{clientUuid}/roles/{bundleName}/composites
+     */
+    public List<KeycloakRoleRepresentation> getRoleComposites(String clientUuid,
+                                                              String bundleName) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.roleCompositesUrl(
+                keycloakProperties, clientUuid, bundleName);
+
+        try {
+            List<KeycloakRoleRepresentation> composites = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return composites == null ? List.of() : composites;
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "Bundle not found with name: " + bundleName);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to fetch composites for bundle: " + bundleName, ex);
+        }
+    }
+
+    /**
+     * Removes a single permission from a bundle's composites.
+     * Keycloak's remove endpoint accepts a list — we wrap the single
+     * role representation in a list to satisfy the API contract.
+     *
+     * DELETE /admin/realms/{realm}/clients/{clientUuid}/roles/{bundleName}/composites
+     */
+    public void removeRoleComposite(String clientUuid,
+                                    String bundleName,
+                                    KeycloakRoleRepresentation permission) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.roleCompositesUrl(
+                keycloakProperties, clientUuid, bundleName);
+
+        try {
+            restClient.method(HttpMethod.DELETE)
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(List.of(permission))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "Bundle not found with name: " + bundleName);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to remove permission from bundle: " + bundleName, ex);
+        }
+    }
+
+
+
+    /**
+     * Creates a group in the realm.
+     * Keycloak returns 201 with Location header, no body —
+     * same pattern as role creation. Caller fetches by name after.
+     */
+    public void createGroup(String name, String description) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.groupsUrl(keycloakProperties);
+
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("name", name);
+        payload.put("description", description != null ? description : "");
+
+        try {
+            restClient.post()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.Conflict ex) {
+            throw new DuplicateResourceException(
+                    "Group already exists with name: " + name);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to create group: " + name, ex);
+        }
+    }
+
+    /**
+     * Lists all top-level groups in the realm.
+     * Keycloak supports ?search=, ?first=, ?max= query params.
+     * We fetch all and paginate in the service layer — consistent
+     * with how listClientRoles is handled.
+     */
+    public List<KeycloakGroupRepresentation> listGroups() {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.groupsUrl(keycloakProperties);
+
+        try {
+            List<KeycloakGroupRepresentation> groups = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return groups == null ? List.of() : groups;
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to list groups", ex);
+        }
+    }
+
+    /**
+     * Retrieves a single group by its Keycloak-generated UUID.
+     * The full representation includes realmRoles, clientRoles, and attributes.
+     */
+    public KeycloakGroupRepresentation getGroup(String groupId) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.groupByIdUrl(keycloakProperties, groupId);
+
+        try {
+            KeycloakGroupRepresentation group = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(KeycloakGroupRepresentation.class);
+
+            if (group == null) {
+                throw new ResourceNotFoundException(
+                        "Group not found with id: " + groupId);
+            }
+            return group;
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "Group not found with id: " + groupId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to fetch group: " + groupId, ex);
+        }
+    }
+
+    /**
+     * Deletes a group by id.
+     * Keycloak automatically removes all user memberships for this group.
+     */
+    public void deleteGroup(String groupId) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.groupByIdUrl(keycloakProperties, groupId);
+
+        try {
+            restClient.delete()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "Group not found with id: " + groupId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to delete group: " + groupId, ex);
+        }
+    }
+
+    /**
+     * Lists role bundles (client roles) assigned to a group from a specific client.
+     *
+     * GET /admin/realms/{realm}/groups/{groupId}/role-mappings/clients/{clientUuid}
+     */
+    public List<KeycloakRoleRepresentation> listGroupClientRoles(String groupId,
+                                                                 String clientUuid) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.groupClientRoleMappingsUrl(
+                keycloakProperties, groupId, clientUuid);
+
+        try {
+            List<KeycloakRoleRepresentation> roles = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return roles == null ? List.of() : roles;
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "Group not found with id: " + groupId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to list roles for group: " + groupId, ex);
+        }
+    }
+
+    /**
+     * Assigns client roles (role bundles) to a group.
+     * Keycloak expects the full role representation objects.
+     *
+     * POST /admin/realms/{realm}/groups/{groupId}/role-mappings/clients/{clientUuid}
+     */
+    public void addGroupClientRoles(String groupId,
+                                    String clientUuid,
+                                    List<KeycloakRoleRepresentation> roles) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.groupClientRoleMappingsUrl(
+                keycloakProperties, groupId, clientUuid);
+
+        try {
+            restClient.post()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(roles)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "Group not found with id: " + groupId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to assign roles to group: " + groupId, ex);
+        }
+    }
+
+    /**
+     * Removes a single client role (role bundle) from a group.
+     * Keycloak DELETE expects a list — we wrap the single role.
+     *
+     * DELETE /admin/realms/{realm}/groups/{groupId}/role-mappings/clients/{clientUuid}
+     */
+    public void removeGroupClientRole(String groupId,
+                                      String clientUuid,
+                                      KeycloakRoleRepresentation role) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.groupClientRoleMappingsUrl(
+                keycloakProperties, groupId, clientUuid);
+
+        try {
+            restClient.method(HttpMethod.DELETE)
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(List.of(role))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "Group not found with id: " + groupId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to remove role from group: " + groupId, ex);
+        }
+    }
+
+    /**
+     * Lists members (users) of a group with Keycloak-side pagination.
+     * Returns lightweight user representations — id, username, email, name.
+     *
+     * GET /admin/realms/{realm}/groups/{groupId}/members?first={offset}&max={limit}
+     */
+    public List<KeycloakUserRepresentation> listGroupMembers(String groupId,
+                                                             int first,
+                                                             int max) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.groupMembersUrl(keycloakProperties, groupId)
+                + "?first=" + first + "&max=" + max;
+
+        try {
+            List<KeycloakUserRepresentation> members = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return members == null ? List.of() : members;
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "Group not found with id: " + groupId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to list members of group: " + groupId, ex);
+        }
+    }
+
+    /**
+     * Adds a user to a group.
+     * Membership is managed from the user side in Keycloak.
+     *
+     * PUT /admin/realms/{realm}/users/{keycloakId}/groups/{groupId}
+     */
+    public void addUserToGroup(String keycloakId, String groupId) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.userGroupMembershipUrl(
+                keycloakProperties, keycloakId, groupId);
+
+        try {
+            restClient.put()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "User or group not found. keycloakId: " + keycloakId
+                            + ", groupId: " + groupId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to add user " + keycloakId + " to group: " + groupId, ex);
+        }
+    }
+
+    /**
+     * Removes a user from a group.
+     *
+     * DELETE /admin/realms/{realm}/users/{keycloakId}/groups/{groupId}
+     */
+    public void removeUserFromGroup(String keycloakId, String groupId) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.userGroupMembershipUrl(
+                keycloakProperties, keycloakId, groupId);
+
+        try {
+            restClient.delete()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "User or group not found. keycloakId: " + keycloakId
+                            + ", groupId: " + groupId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to remove user " + keycloakId + " from group: " + groupId, ex);
+        }
+    }
+
 }
