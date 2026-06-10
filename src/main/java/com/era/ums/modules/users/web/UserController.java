@@ -5,6 +5,7 @@ import com.era.ums.modules.users.dto.UpdateUserRequest;
 import com.era.ums.modules.users.dto.UpdateUserStatusRequest;
 import com.era.ums.modules.users.dto.UserResponse;
 import com.era.ums.modules.users.service.UserService;
+import com.era.ums.modules.users.swagger.UserControllerDocs;
 import com.era.ums.shared.response.ApiResponse;
 import com.era.ums.shared.response.PagedResponse;
 import jakarta.validation.Valid;
@@ -14,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/users")
-public class UserController {
+public class UserController implements UserControllerDocs {
 
     private final UserService userService;
 
@@ -66,10 +67,10 @@ public class UserController {
 
     @PatchMapping("/{userID}/status")
     public ResponseEntity<ApiResponse<String>> updateUserStatus(
-            @PathVariable String keycloakId,
+            @PathVariable String userID,
             @Valid @RequestBody UpdateUserStatusRequest request) {
 
-        userService.updateUserStatus(keycloakId, request.getEnabled());
+        userService.updateUserStatus(userID, request.getEnabled());
 
         String message = Boolean.TRUE.equals(request.getEnabled())
                 ? "User enabled successfully"

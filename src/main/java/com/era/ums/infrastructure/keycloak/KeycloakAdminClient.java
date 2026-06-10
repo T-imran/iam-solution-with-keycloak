@@ -1,9 +1,6 @@
 package com.era.ums.infrastructure.keycloak;
 
-import com.era.ums.infrastructure.keycloak.dto.KeycloakGroupRepresentation;
-import com.era.ums.infrastructure.keycloak.dto.KeycloakRoleRepresentation;
-import com.era.ums.infrastructure.keycloak.dto.KeycloakSessionRepresentation;
-import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
+import com.era.ums.infrastructure.keycloak.dto.*;
 import com.era.ums.modules.users.dto.CreateUserRequest;
 import com.era.ums.modules.users.dto.UpdateUserRequest;
 import com.era.ums.shared.enums.OtpRequestMethod;
@@ -1261,6 +1258,154 @@ public class KeycloakAdminClient {
         } catch (RestClientException ex) {
             throw new KeycloakSyncException(
                     "Failed to remove user " + keycloakId + " from group: " + groupId, ex);
+        }
+    }
+
+
+    /**
+     * Returns the full role mappings for a user — direct client role assignments
+     * plus realm roles. Group-inherited roles are NOT included here; they come
+     * from the groups endpoint.
+     *
+     * GET /admin/realms/{realm}/users/{keycloakId}/role-mappings
+     */
+    public KeycloakUserRoleMappingRepresentation getUserRoleMappings(String keycloakId) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.userRoleMappingsUrl(keycloakProperties, keycloakId);
+
+        try {
+            KeycloakUserRoleMappingRepresentation mappings = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(KeycloakUserRoleMappingRepresentation.class);
+
+            if (mappings == null) {
+                throw new ResourceNotFoundException(
+                        "User not found with keycloakId: " + keycloakId);
+            }
+            return mappings;
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "User not found with keycloakId: " + keycloakId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to fetch role mappings for user: " + keycloakId, ex);
+        }
+    }
+
+    /**
+     * Returns direct client role assignments for a user from a specific client.
+     * Does NOT include group-inherited roles.
+     *
+     * GET /admin/realms/{realm}/users/{keycloakId}/role-mappings/clients/{clientUuid}
+     */
+    public List<KeycloakRoleRepresentation> getUserClientRoles(String keycloakId,
+                                                               String clientUuid) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.userClientRoleMappingsUrl(
+                keycloakProperties, keycloakId, clientUuid);
+
+        try {
+            List<KeycloakRoleRepresentation> roles = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return roles == null ? List.of() : roles;
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "User not found with keycloakId: " + keycloakId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to fetch client roles for user: " + keycloakId, ex);
+        }
+    }
+
+    /**
+     * Directly assigns client roles (role bundles) to a user.
+     * Keycloak requires the full role representation objects.
+     *
+     * POST /admin/realms/{realm}/users/{keycloakId}/role-mappings/clients/{clientUuid}
+     */
+    public void assignClientRolesToUser(String keycloakId,
+                                        String clientUuid,
+                                        List<KeycloakRoleRepresentation> roles) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.userClientRoleMappingsUrl(
+                keycloakProperties, keycloakId, clientUuid);
+
+        try {
+            restClient.post()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(roles)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "User not found with keycloakId: " + keycloakId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to assign roles to user: " + keycloakId, ex);
+        }
+    }
+
+    /**
+     * Removes a direct client role assignment from a user.
+     * Keycloak DELETE expects a list — we wrap the single role.
+     * Only removes the direct assignment; group-inherited roles are unaffected.
+     *
+     * DELETE /admin/realms/{realm}/users/{keycloakId}/role-mappings/clients/{clientUuid}
+     */
+    public void removeClientRoleFromUser(String keycloakId,
+                                         String clientUuid,
+                                         KeycloakRoleRepresentation role) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.userClientRoleMappingsUrl(
+                keycloakProperties, keycloakId, clientUuid);
+
+        try {
+            restClient.method(HttpMethod.DELETE)
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(List.of(role))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "User not found with keycloakId: " + keycloakId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to remove role from user: " + keycloakId, ex);
+        }
+    }
+
+    /**
+     * Returns all groups a user belongs to.
+     * Used to resolve group-inherited roles for the full role listing.
+     *
+     * GET /admin/realms/{realm}/users/{keycloakId}/groups
+     */
+    public List<KeycloakGroupRepresentation> getUserGroups(String keycloakId) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.userGroupsUrl(keycloakProperties, keycloakId);
+
+        try {
+            List<KeycloakGroupRepresentation> groups = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return groups == null ? List.of() : groups;
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "User not found with keycloakId: " + keycloakId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to fetch groups for user: " + keycloakId, ex);
         }
     }
 
