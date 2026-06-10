@@ -18,6 +18,7 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class UserService {
@@ -65,6 +66,7 @@ public class UserService {
         List<UserResponse> content = keycloakSyncService
                 .listUsers(search, username, email, page, size)
                 .stream()
+                .map(this::withBruteForceStatus)
                 .map(userMapper::toResponse)
                 .toList();
 
@@ -89,7 +91,7 @@ public class UserService {
 
     // API may pass this as `id`, but it is treated as Keycloak user id.
     public UserResponse getSingleUser(String keycloakId) {
-        return userMapper.toResponse(keycloakSyncService.getUser(keycloakId));
+        return userMapper.toResponse(withBruteForceStatus(keycloakSyncService.getUser(keycloakId)));
     }
 
     // TODO: replace with password-policy-aware generation when that module exists
@@ -157,7 +159,7 @@ public class UserService {
         }
 
         keycloakSyncService.updateUser(keycloakId, request);
-        return userMapper.toResponse(keycloakSyncService.getUser(keycloakId));
+        return userMapper.toResponse(withBruteForceStatus(keycloakSyncService.getUser(keycloakId)));
     }
 
     // API may pass this as `id`, but it is treated as Keycloak user id.
@@ -250,6 +252,16 @@ public class UserService {
         }
 
         return value.toString();
+    }
+
+    private KeycloakUserRepresentation withBruteForceStatus(KeycloakUserRepresentation user) {
+        try {
+            Map<String, Object> status = keycloakSyncService.getUserBruteForceStatus(user.getId());
+            user.setBruteForceStatus(status);
+        } catch (Exception ignored) {
+            // brute force API unavailable — return user without it
+        }
+        return user;
     }
 
     private boolean hasAnyPatchField(UpdateUserRequest request) {

@@ -8,14 +8,15 @@ import java.time.Instant;
 @Getter
 @Builder
 public class UserResponse {
-    private String id; // Keycloak user id
+    private String id;
     private String username;
     private String email;
+    private Boolean emailVerified;
     private String firstName;
     private String lastName;
     private String mobileNumber;
     private Boolean isActive;
     private Boolean forceChangePassword;
     private Instant createdAt;
-    private Instant updatedAt;
+    private UserBruteForceStatus bruteForceStatus;
 }

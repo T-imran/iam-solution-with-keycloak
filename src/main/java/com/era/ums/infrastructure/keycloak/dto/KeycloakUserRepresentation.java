@@ -25,8 +25,10 @@ public class KeycloakUserRepresentation {
     private String firstName;
     private String lastName;
     private Boolean enabled;
+    private Boolean emailVerified;
     private Long createdTimestamp;
     private List<String> requiredActions;
+    private Map<String, Object> bruteForceStatus;
 
     // Custom attributes stored via Keycloak user attributes
     // e.g. mobileNumber is stored here as { "mobileNumber": ["01XXXXXXXXX"] }
