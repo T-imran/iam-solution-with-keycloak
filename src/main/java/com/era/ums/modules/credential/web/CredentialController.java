@@ -25,7 +25,7 @@ public class CredentialController implements CredentialControllerDocs {
 
     @PutMapping("/users/{userId}/reset-password")
     public ResponseEntity<ApiResponse<ResetPasswordResponse>> resetPassword(
-            @PathVariable String keycloakId,
+            @PathVariable("userId") String keycloakId,
             @Valid @RequestBody ResetPasswordRequest request) {
 
         ResetPasswordResponse response = credentialService.resetUserPassword(keycloakId, request);

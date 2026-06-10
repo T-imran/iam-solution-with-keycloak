@@ -69,7 +69,7 @@ public interface CredentialControllerDocs {
     })
     ResponseEntity<com.era.ums.shared.response.ApiResponse<ResetPasswordResponse>> resetPassword(
             @Parameter(description = "User ID of the target user", example = "e231cfdb-b3a0-4c49-957d-c780d774d7f1", required = true)
-            @PathVariable String keycloakId,
+            @PathVariable("userId") String keycloakId,
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     description = "New password details",
                     required = true,
