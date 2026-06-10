@@ -15,6 +15,7 @@ import com.era.ums.modules.auth.dto.TokenResponse;
 import com.era.ums.modules.auth.dto.VerifyForgotPasswordOtpRequest;
 import com.era.ums.modules.auth.dto.VerifyForgotPasswordOtpResponse;
 import com.era.ums.modules.otp.service.OtpService;
+import com.era.ums.shared.enums.AuthEventType;
 import com.era.ums.shared.exception.AccessDeniedException;
 import com.era.ums.shared.exception.AccountTemporarilyLockedException;
 import com.era.ums.shared.exception.InvalidCredentialsException;
@@ -30,18 +31,21 @@ public class AuthService {
     private final TokenResourceAccessService tokenResourceAccessService;
     private final UserLoginValidationService userLoginValidationService;
     private final OtpService otpService;
+    private final AuthAuditService authAuditService;
 
     public AuthService(
             KeycloakAuthClient keycloakAuthClient,
             KeycloakAdminClient keycloakAdminClient,
             TokenResourceAccessService tokenResourceAccessService,
             UserLoginValidationService userLoginValidationService,
-            OtpService otpService) {
+            OtpService otpService,
+            AuthAuditService authAuditService) {
         this.keycloakAuthClient = keycloakAuthClient;
         this.keycloakAdminClient = keycloakAdminClient;
         this.tokenResourceAccessService = tokenResourceAccessService;
         this.userLoginValidationService = userLoginValidationService;
         this.otpService = otpService;
+        this.authAuditService = authAuditService;
     }
 
     public LoginResponse login(LoginRequest request) {
@@ -52,6 +56,12 @@ public class AuthService {
                 throw new AccessDeniedException(
                         "User does not have access to the requested client: " + request.getClientId());
             }
+
+            authAuditService.record(
+                    AuthEventType.LOGIN_SUCCESS,
+                    request.getUsername(),
+                    authAuditService.extractSubFromJwt(tokenResponse.getAccessToken()),
+                    request.getClientId());
 
             return LoginResponse.builder()
                     .requiresPasswordReset(false)
@@ -65,6 +75,12 @@ public class AuthService {
                 throw ex;
             }
 
+            authAuditService.record(
+                    AuthEventType.LOGIN_REQUIRES_PASSWORD_RESET,
+                    request.getUsername(),
+                    user.getId(),
+                    request.getClientId());
+
             return LoginResponse.builder()
                     .requiresPasswordReset(true)
                     .username(request.getUsername())
@@ -72,6 +88,12 @@ public class AuthService {
                     .build();
         } catch (InvalidCredentialsException ex) {
             LoginFailureReason reason = userLoginValidationService.validateUserStatus(request.getUsername());
+            AuthEventType auditEvent = switch (reason) {
+                case USER_DISABLED -> AuthEventType.LOGIN_BLOCKED_DISABLED;
+                case ACCOUNT_TEMPORARILY_LOCKED -> AuthEventType.LOGIN_BLOCKED_LOCKED;
+                case INVALID_CREDENTIALS -> AuthEventType.LOGIN_FAILED;
+            };
+            authAuditService.record(auditEvent, request.getUsername(), null, request.getClientId(), reason.name());
             throw switch (reason) {
                 case USER_DISABLED -> new UserDisabledException(
                         "Your account has been disabled. Please contact the administrator.");
@@ -83,11 +105,19 @@ public class AuthService {
     }
 
     public TokenResponse refresh(RefreshRequest request) {
-        return keycloakAuthClient.refresh(request.getRefreshToken());
+        TokenResponse tokenResponse = keycloakAuthClient.refresh(request.getRefreshToken());
+        authAuditService.record(
+                AuthEventType.TOKEN_REFRESH,
+                null,
+                authAuditService.extractSubFromJwt(tokenResponse.getAccessToken()),
+                null);
+        return tokenResponse;
     }
 
     public void logout(LogoutRequest request) {
+        String keycloakUserId = authAuditService.extractSubFromJwt(request.getRefreshToken());
         keycloakAuthClient.logout(request.getRefreshToken());
+        authAuditService.record(AuthEventType.LOGOUT, null, keycloakUserId, null);
     }
 
     public void resetPassword(ResetPasswordRequest request) {
@@ -102,6 +132,7 @@ public class AuthService {
 
         keycloakAdminClient.resetUserPassword(user.getId(), request.getNewPassword(), false);
         keycloakAdminClient.clearUpdatePasswordRequiredAction(user.getId());
+        authAuditService.record(AuthEventType.PASSWORD_RESET, request.getUsername(), user.getId(), null);
     }
 
     public void requestForgotPasswordOtp(ForgotPasswordRequest request) {
