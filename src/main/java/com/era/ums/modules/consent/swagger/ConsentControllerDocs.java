@@ -184,7 +184,7 @@ public interface ConsentControllerDocs {
             @ApiResponse(responseCode = "403", description = "Caller does not have SUPER_ADMIN role")
     })
     ResponseEntity<com.era.ums.shared.response.ApiResponse<PagedResponse<ClientConsentResponse>>> getClientConsents(
-            @Parameter(description = "Client identifier (clientId string, not UUID)", example = "account", required = true)
+            @Parameter(description = "Client identifier (clientId string, not UUID)", example = "consent-demo", required = true)
             @PathVariable String clientId,
             @Parameter(description = "Zero-based page number", example = "0") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Number of records per page", example = "20") @RequestParam(defaultValue = "20") int size);
@@ -224,7 +224,7 @@ public interface ConsentControllerDocs {
     ResponseEntity<com.era.ums.shared.response.ApiResponse<Void>> revokeUserConsent(
             @Parameter(description = "User ID of the target user", example = "e231cfdb-b3a0-4c49-957d-c780d774d7f1", required = true)
             @PathVariable String userId,
-            @Parameter(description = "Client identifier (clientId string, not UUID)", example = "account", required = true)
+            @Parameter(description = "Client identifier (clientId string, not UUID)", example = "consent-demo", required = true)
             @PathVariable String clientId);
 
     // -------------------------------------------------------------------------
@@ -262,6 +262,6 @@ public interface ConsentControllerDocs {
             @ApiResponse(responseCode = "403", description = "Caller does not have SUPER_ADMIN role")
     })
     ResponseEntity<com.era.ums.shared.response.ApiResponse<RevokeAllConsentsResponse>> revokeAllConsentsForClient(
-            @Parameter(description = "Client identifier (clientId string, not UUID)", example = "account", required = true)
+            @Parameter(description = "Client identifier (clientId string, not UUID)", example = "consent-demo", required = true)
             @PathVariable String clientId);
 }
