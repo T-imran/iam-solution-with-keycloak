@@ -1,47 +1,28 @@
 package com.era.ums.modules.roles.dto;
 
-
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Getter;
 
 import java.util.List;
 
-/**
- * Represents a group returned to the API surface.
- *
- * memberCount is included in single GET — derived from a separate
- * Keycloak members call. In list responses this is omitted (0)
- * to avoid N+1 calls for every group in the list.
- *
- * assignedRoles contains the role bundles (composite client roles)
- * currently mapped to this group, across all clients.
- *
- * Example:
- * {
- *   "id":           "group-uuid",
- *   "name":         "Dhaka Branch Managers",
- *   "path":         "/Dhaka Branch Managers",
- *   "assignedRoles": [ { "id": "...", "name": "BRANCH_MANAGER", ... } ],
- *   "memberCount":  12
- * }
- */
+@Schema(description = "Group details including assigned role bundles and member count")
 @Getter
 @Builder
 public class GroupResponse {
 
+    @Schema(description = "Keycloak group UUID", example = "c1d2e3f4-a5b6-7890-cdef-1234567890ab")
     private String id;
+
+    @Schema(description = "Group name", example = "Dhaka Branch Managers")
     private String name;
+
+    @Schema(description = "Full path of the group in Keycloak (includes parent groups if nested)", example = "/Dhaka Branch Managers")
     private String path;
 
-    /**
-     * Role bundles currently assigned to this group.
-     * Each entry is a RoleBundleResponse with its permissions inline.
-     */
+    @Schema(description = "Role bundles currently assigned to this group. Each member of the group inherits all permissions from these bundles.")
     private List<RoleBundleResponse> assignedRoles;
 
-    /**
-     * Number of users in this group.
-     * Only populated on single GET — 0 in list responses.
-     */
+    @Schema(description = "Number of users in this group. Only populated on single GET — always 0 in list responses to avoid N+1 calls.", example = "12")
     private int memberCount;
 }

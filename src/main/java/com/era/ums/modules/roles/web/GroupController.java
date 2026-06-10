@@ -2,6 +2,7 @@ package com.era.ums.modules.roles.web;
 
 import com.era.ums.modules.roles.dto.*;
 import com.era.ums.modules.roles.service.GroupService;
+import com.era.ums.modules.roles.swagger.GroupControllerDocs;
 import com.era.ums.shared.response.ApiResponse;
 import com.era.ums.shared.response.PagedResponse;
 import jakarta.validation.Valid;
@@ -13,7 +14,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/groups")
-public class GroupController {
+public class GroupController implements GroupControllerDocs {
 
     private final GroupService groupService;
 

@@ -1,51 +1,30 @@
 package com.era.ums.modules.roles.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Getter;
 
-/**
- * Represents a single role assignment on a user — either direct or group-inherited.
- *
- * source distinguishes how the user received this role:
- *   DIRECT → assigned directly to the user via the user-role endpoint
- *   GROUP  → inherited through group membership
- *
- * groupName and groupId are only populated when source = GROUP.
- *
- * Example — direct:
- * {
- *   "roleId":    "role-uuid",
- *   "roleName":  "BRANCH_MANAGER",
- *   "clientId":  "client-uuid",
- *   "source":    "DIRECT",
- *   "groupName": null,
- *   "groupId":   null
- * }
- *
- * Example — group-inherited:
- * {
- *   "roleId":    "role-uuid",
- *   "roleName":  "BRANCH_MANAGER",
- *   "clientId":  "client-uuid",
- *   "source":    "GROUP",
- *   "groupName": "Dhaka Branch Managers",
- *   "groupId":   "group-uuid"
- * }
- */
+@Schema(description = "A role bundle assignment on a user — either assigned directly or inherited through group membership")
 @Getter
 @Builder
 public class UserRoleResponse {
 
+    @Schema(description = "Keycloak role UUID", example = "b5c6d7e8-f9a0-1b2c-3d4e-5f6a7b8c9d0e")
     private String roleId;
+
+    @Schema(description = "Role bundle name", example = "BRANCH_MANAGER")
     private String roleName;
+
+    @Schema(description = "Keycloak client UUID this bundle belongs to", example = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d")
     private String clientId;
+
+    @Schema(description = "How the user received this role. DIRECT means assigned directly to the user. GROUP means inherited through group membership.")
     private RoleSource source;
 
-    /**
-     * Populated only when source = GROUP.
-     * Null for direct assignments.
-     */
+    @Schema(description = "Name of the group this role was inherited from. Null when source is DIRECT.", example = "Dhaka Branch Managers")
     private String groupName;
+
+    @Schema(description = "UUID of the group this role was inherited from. Null when source is DIRECT.", example = "c1d2e3f4-a5b6-7890-cdef-1234567890ab")
     private String groupId;
 
     public enum RoleSource {
