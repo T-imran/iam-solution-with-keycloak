@@ -1,9 +1,12 @@
 package com.era.ums.infrastructure.keycloak;
 
+import com.era.ums.infrastructure.keycloak.dto.KeycloakClientRepresentation;
+import com.era.ums.infrastructure.keycloak.dto.KeycloakConsentRepresentation;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakGroupRepresentation;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakRoleRepresentation;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakSessionRepresentation;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
+import com.era.ums.infrastructure.keycloak.dto.*;
 import com.era.ums.modules.users.dto.CreateUserRequest;
 import com.era.ums.modules.users.dto.UpdateUserRequest;
 import com.era.ums.shared.enums.OtpRequestMethod;
@@ -135,6 +138,18 @@ public class KeycloakSyncService {
         return keycloakAdminClient.listUsers();
     }
 
+    public List<KeycloakConsentRepresentation> getUserConsents(String userId) {
+        return keycloakAdminClient.getUserConsents(userId);
+    }
+
+    public void revokeUserConsent(String userId, String clientId) {
+        keycloakAdminClient.revokeUserConsent(userId, clientId);
+    }
+
+    public List<KeycloakClientRepresentation> listClients() {
+        return keycloakAdminClient.listClients();
+    }
+
 
     public void createClientRole(String clientUuid, String name, String description) {
         keycloakAdminClient.createClientRole(clientUuid, name, description);
@@ -218,5 +233,31 @@ public class KeycloakSyncService {
 
     public void removeUserFromGroup(String keycloakId, String groupId) {
         keycloakAdminClient.removeUserFromGroup(keycloakId, groupId);
+    }
+
+    public KeycloakUserRoleMappingRepresentation getUserRoleMappings(String keycloakId) {
+        return keycloakAdminClient.getUserRoleMappings(keycloakId);
+    }
+
+    public List<KeycloakRoleRepresentation> getUserClientRoles(String keycloakId,
+                                                               String clientUuid) {
+
+        return keycloakAdminClient.getUserClientRoles(keycloakId, clientUuid);
+    }
+
+    public void assignClientRolesToUser(String keycloakId,
+                                        String clientUuid,
+                                        List<KeycloakRoleRepresentation> roles) {
+        keycloakAdminClient.assignClientRolesToUser(keycloakId, clientUuid, roles);
+    }
+
+    public void removeClientRoleFromUser(String keycloakId,
+                                         String clientUuid,
+                                         KeycloakRoleRepresentation role) {
+        keycloakAdminClient.removeClientRoleFromUser(keycloakId, clientUuid, role);
+    }
+
+    public List<KeycloakGroupRepresentation> getUserGroups(String keycloakId) {
+        return keycloakAdminClient.getUserGroups(keycloakId);
     }
 }

@@ -2,6 +2,7 @@ package com.era.ums.modules.sessions.web;
 
 import com.era.ums.modules.sessions.dto.SessionResponse;
 import com.era.ums.modules.sessions.service.SessionService;
+import com.era.ums.modules.sessions.swagger.SessionControllerDocs;
 import com.era.ums.shared.response.ApiResponse;
 import com.era.ums.shared.response.PagedResponse;
 import org.springframework.http.ResponseEntity;
@@ -11,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/sessions")
-public class SessionController {
+public class SessionController implements SessionControllerDocs {
 
 
     private final SessionService sessionService;

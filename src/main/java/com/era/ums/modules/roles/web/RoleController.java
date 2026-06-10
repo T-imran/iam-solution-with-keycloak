@@ -3,6 +3,7 @@ package com.era.ums.modules.roles.web;
 import com.era.ums.modules.roles.dto.CreatePermissionRequest;
 import com.era.ums.modules.roles.dto.PermissionResponse;
 import com.era.ums.modules.roles.service.RoleService;
+import com.era.ums.modules.roles.swagger.RoleControllerDocs;
 import com.era.ums.shared.response.ApiResponse;
 import com.era.ums.shared.response.PagedResponse;
 import jakarta.validation.Valid;
@@ -12,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/roles")
-public class RoleController {
+public class RoleController implements RoleControllerDocs {
 
     private final RoleService roleService;
 

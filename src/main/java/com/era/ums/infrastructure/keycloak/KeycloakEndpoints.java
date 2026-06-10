@@ -128,6 +128,32 @@ public final class KeycloakEndpoints {
         return adminUserByIdUrl(properties, keycloakId) + "/reset-password";
     }
 
+    /**
+     * All consents granted by a specific user.
+     * GET /admin/realms/{realm}/users/{userId}/consents → list of consents
+     */
+    public static String adminUserConsentsUrl(KeycloakProperties properties, String userId) {
+        return adminUserByIdUrl(properties, userId) + "/consents";
+    }
+
+    /**
+     * A specific user's consent for a specific client.
+     * DELETE /admin/realms/{realm}/users/{userId}/consents/{clientId} → revoke
+     * NOTE: the path segment is the clientId string, not the internal UUID.
+     */
+    public static String adminUserConsentUrl(KeycloakProperties properties, String userId, String clientId) {
+        return adminUserConsentsUrl(properties, userId) + "/"
+                + URLEncoder.encode(clientId, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * All clients (applications) registered in the realm.
+     * GET /admin/realms/{realm}/clients → used to resolve client display names.
+     */
+    public static String adminClientsUrl(KeycloakProperties properties) {
+        return adminRealmUrl(properties) + "/clients";
+    }
+
     public static String adminRealmUrl(KeycloakProperties properties) {
         return properties.getAuthServerUrl() + ADMIN_SEGMENT + properties.getRealm();
     }
@@ -337,5 +363,44 @@ public final class KeycloakEndpoints {
                 + "/admin/realms/" + props.getRealm()
                 + "/users/" + keycloakId
                 + "/groups/" + groupId;
+    }
+
+    /**
+     * All role mappings for a user (direct + group-inherited, all clients + realm).
+     * GET /admin/realms/{realm}/users/{keycloakId}/role-mappings
+     *   → returns a composite view: { realmMappings, clientMappings, ... }
+     */
+    public static String userRoleMappingsUrl(KeycloakProperties props, String keycloakId) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/users/" + keycloakId
+                + "/role-mappings";
+    }
+
+    /**
+     * Client-scoped role mappings for a user (direct assignments only).
+     * GET    /admin/realms/{realm}/users/{keycloakId}/role-mappings/clients/{clientUuid}
+     * POST   /admin/realms/{realm}/users/{keycloakId}/role-mappings/clients/{clientUuid}
+     * DELETE /admin/realms/{realm}/users/{keycloakId}/role-mappings/clients/{clientUuid}
+     */
+    public static String userClientRoleMappingsUrl(KeycloakProperties props,
+                                                   String keycloakId,
+                                                   String clientUuid) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/users/" + keycloakId
+                + "/role-mappings/clients/" + clientUuid;
+    }
+
+
+    /**
+     * Groups a user belongs to.
+     * GET /admin/realms/{realm}/users/{keycloakId}/groups
+     */
+    public static String userGroupsUrl(KeycloakProperties props, String keycloakId) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/users/" + keycloakId
+                + "/groups";
     }
 }
