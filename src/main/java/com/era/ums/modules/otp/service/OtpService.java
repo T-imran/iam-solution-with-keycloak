@@ -66,6 +66,12 @@ public class OtpService {
         }
 
         KeycloakUserRepresentation user = optionalUser.get();
+
+        if (user.getRequiredActions() != null && user.getRequiredActions().contains("UPDATE_PASSWORD")) {
+            throw new IllegalArgumentException(
+                    "Your account has a temporary password. Please login with your temporary password and reset it from the login screen.");
+        }
+
         invalidateExistingOtps(user.getId(), request.getRequestMethod());
 
         String otp = generateOtp();
