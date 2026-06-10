@@ -1,5 +1,7 @@
 package com.era.ums.infrastructure.keycloak;
 
+import com.era.ums.infrastructure.keycloak.dto.KeycloakClientRepresentation;
+import com.era.ums.infrastructure.keycloak.dto.KeycloakConsentRepresentation;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakSessionRepresentation;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
 import com.era.ums.modules.users.dto.CreateUserRequest;
@@ -131,5 +133,17 @@ public class KeycloakSyncService {
 
     public java.util.List<KeycloakUserRepresentation> listAllUsers() {
         return keycloakAdminClient.listUsers();
+    }
+
+    public List<KeycloakConsentRepresentation> getUserConsents(String userId) {
+        return keycloakAdminClient.getUserConsents(userId);
+    }
+
+    public void revokeUserConsent(String userId, String clientId) {
+        keycloakAdminClient.revokeUserConsent(userId, clientId);
+    }
+
+    public List<KeycloakClientRepresentation> listClients() {
+        return keycloakAdminClient.listClients();
     }
 }
