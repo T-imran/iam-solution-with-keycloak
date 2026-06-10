@@ -16,8 +16,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("/api/v1")
 public class ConsentController implements ConsentControllerDocs {
@@ -39,11 +37,14 @@ public class ConsentController implements ConsentControllerDocs {
                 consentService.getAllUserConsents(username, clientId, page, size)));
     }
 
-    // API 2 — All consents for a specific user
+    // API 2 — All consents for a specific user (paginated)
     @GetMapping("/users/{userId}/consents")
-    public ResponseEntity<ApiResponse<List<ConsentResponse>>> getUserConsents(
-            @PathVariable String userId) {
-        return ResponseEntity.ok(ApiResponse.success(consentService.getUserConsents(userId)));
+    public ResponseEntity<ApiResponse<PagedResponse<ConsentResponse>>> getUserConsents(
+            @PathVariable String userId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.success(
+                consentService.getUserConsents(userId, page, size)));
     }
 
     // API 3 — All users who consented to a specific client (paginated)

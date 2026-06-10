@@ -17,8 +17,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import java.util.List;
-
 @Tag(name = "User Consent Management", description = "APIs for managing user consents across clients. All endpoints require SUPER_ADMIN role.")
 @SecurityRequirement(name = "bearerAuth")
 public interface ConsentControllerDocs {
@@ -91,10 +89,10 @@ public interface ConsentControllerDocs {
     @Operation(
             summary = "Get all consents for a specific user",
             description = """
-                    Returns every consent the given user has granted, one entry per client.
+                    Returns a paginated list of every consent the given user has granted, one entry per client.
 
                     Each entry includes the clientId, a human-readable clientName, the granted scopes,
-                    and the date the consent was created (ISO 8601 UTC).
+                    the date the consent was created and the date it was last updated (ISO 8601 UTC).
 
                     **Required role:** SUPER_ADMIN
                     """
@@ -108,14 +106,22 @@ public interface ConsentControllerDocs {
                             examples = @ExampleObject(value = """
                                     {
                                       "success": true,
-                                      "data": [
-                                        {
-                                          "clientId": "account",
-                                          "clientName": "Account Console",
-                                          "grantedScopes": ["profile", "email"],
-                                          "createdDate": "2026-06-09T10:33:12.232Z"
-                                        }
-                                      ],
+                                      "data": {
+                                        "content": [
+                                          {
+                                            "clientId": "account",
+                                            "clientName": "Account Console",
+                                            "grantedScopes": ["profile", "email"],
+                                            "createdDate": "2026-06-09T10:33:12.232Z",
+                                            "lastUpdatedDate": "2026-06-09T10:33:12.232Z"
+                                          }
+                                        ],
+                                        "page": 0,
+                                        "size": 20,
+                                        "totalElements": 1,
+                                        "totalPages": 1,
+                                        "last": true
+                                      },
                                       "timestamp": "2026-06-09T10:50:00.000Z"
                                     }
                                     """)
@@ -125,9 +131,11 @@ public interface ConsentControllerDocs {
             @ApiResponse(responseCode = "403", description = "Caller does not have SUPER_ADMIN role"),
             @ApiResponse(responseCode = "404", description = "User not found")
     })
-    ResponseEntity<com.era.ums.shared.response.ApiResponse<List<ConsentResponse>>> getUserConsents(
+    ResponseEntity<com.era.ums.shared.response.ApiResponse<PagedResponse<ConsentResponse>>> getUserConsents(
             @Parameter(description = "User ID of the target user", example = "e231cfdb-b3a0-4c49-957d-c780d774d7f1", required = true)
-            @PathVariable String userId);
+            @PathVariable String userId,
+            @Parameter(description = "Zero-based page number", example = "0") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Number of records per page", example = "20") @RequestParam(defaultValue = "20") int size);
 
     // -------------------------------------------------------------------------
     // API 3 — GET /clients/{clientId}/consents

@@ -70,13 +70,15 @@ public class ConsentService {
     /**
      * API 2 — All consents granted by a specific user.
      */
-    public List<ConsentResponse> getUserConsents(String userId) {
+    public PagedResponse<ConsentResponse> getUserConsents(String userId, int page, int size) {
         roleValidator.requireSuperAdmin();
 
         Map<String, String> clientNames = clientNameMap();
-        return keycloakSyncService.getUserConsents(userId).stream()
+        List<ConsentResponse> consents = keycloakSyncService.getUserConsents(userId).stream()
                 .map(consent -> toConsentResponse(consent, clientNames))
                 .toList();
+
+        return paginate(consents, page, size);
     }
 
     /**
@@ -175,6 +177,7 @@ public class ConsentService {
                 .clientName(clientNames.getOrDefault(consent.getClientId(), consent.getClientId()))
                 .grantedScopes(consent.getGrantedClientScopes())
                 .createdDate(formatTimestamp(consent.getCreatedDate()))
+                .lastUpdatedDate(formatTimestamp(consent.getLastUpdatedDate()))
                 .build();
     }
 

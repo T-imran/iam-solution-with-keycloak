@@ -16,5 +16,6 @@ public class ConsentResponse {
     private String clientId;
     private String clientName;
     private List<String> grantedScopes;
-    private String createdDate;   // ISO 8601 UTC, or null if not provided by Keycloak
+    private String createdDate;       // ISO 8601 UTC, or null if not provided by Keycloak
+    private String lastUpdatedDate;   // ISO 8601 UTC, or null if not provided by Keycloak
 }
