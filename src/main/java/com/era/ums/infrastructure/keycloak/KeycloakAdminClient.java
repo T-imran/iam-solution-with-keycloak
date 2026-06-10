@@ -1,5 +1,11 @@
 package com.era.ums.infrastructure.keycloak;
 
+import com.era.ums.infrastructure.keycloak.dto.KeycloakClientRepresentation;
+import com.era.ums.infrastructure.keycloak.dto.KeycloakConsentRepresentation;
+import com.era.ums.infrastructure.keycloak.dto.KeycloakGroupRepresentation;
+import com.era.ums.infrastructure.keycloak.dto.KeycloakRoleRepresentation;
+import com.era.ums.infrastructure.keycloak.dto.KeycloakSessionRepresentation;
+import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
 import com.era.ums.infrastructure.keycloak.dto.*;
 import com.era.ums.modules.users.dto.CreateUserRequest;
 import com.era.ums.modules.users.dto.UpdateUserRequest;
@@ -559,6 +565,71 @@ public class KeycloakAdminClient {
             return status == null ? Map.of() : status;
         } catch (RestClientException ex) {
             throw new KeycloakSyncException("Failed to fetch brute force status from Keycloak", ex);
+        }
+    }
+
+    /**
+     * Retrieves all consents granted by a user across all clients.
+     * GET /admin/realms/{realm}/users/{userId}/consents
+     */
+    public List<KeycloakConsentRepresentation> getUserConsents(String userId) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminUserConsentsUrl(keycloakProperties, userId);
+
+        try {
+            List<KeycloakConsentRepresentation> consents = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return consents == null ? List.of() : consents;
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException("User not found in Keycloak with id: " + userId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to fetch user consents from Keycloak", ex);
+        }
+    }
+
+    /**
+     * Revokes a specific user's consent for a specific client.
+     * DELETE /admin/realms/{realm}/users/{userId}/consents/{clientId}
+     */
+    public void revokeUserConsent(String userId, String clientId) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminUserConsentUrl(keycloakProperties, userId, clientId);
+
+        try {
+            restClient.delete()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException(
+                    "Consent not found for user: " + userId + " and client: " + clientId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to revoke user consent in Keycloak", ex);
+        }
+    }
+
+    /**
+     * Lists all clients (applications) in the realm.
+     * GET /admin/realms/{realm}/clients
+     * Used to resolve human-readable client names from clientId strings.
+     */
+    public List<KeycloakClientRepresentation> listClients() {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminClientsUrl(keycloakProperties);
+
+        try {
+            List<KeycloakClientRepresentation> clients = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return clients == null ? List.of() : clients;
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to list clients from Keycloak", ex);
         }
     }
 
