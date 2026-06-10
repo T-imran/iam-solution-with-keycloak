@@ -246,4 +246,122 @@ public final class KeycloakEndpoints {
                 + "/users/" + keycloakId
                 + "/logout";
     }
+
+
+    /**
+     * All client roles for a specific client.
+     * GET  /admin/realms/{realm}/clients/{clientUuid}/roles
+     * POST /admin/realms/{realm}/clients/{clientUuid}/roles
+     */
+    public static String clientRolesUrl(KeycloakProperties props, String clientUuid) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/clients/" + clientUuid
+                + "/roles";
+    }
+
+    /**
+     * Single client role by name.
+     * GET    /admin/realms/{realm}/clients/{clientUuid}/roles/{roleName}
+     * DELETE /admin/realms/{realm}/clients/{clientUuid}/roles/{roleName}
+     */
+    public static String clientRoleByNameUrl(KeycloakProperties props,
+                                             String clientUuid,
+                                             String roleName) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/clients/" + clientUuid
+                + "/roles/" + URLEncoder.encode(roleName, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Composites of a specific client role (bundle's assigned permissions).
+     *
+     * GET    /admin/realms/{realm}/clients/{clientUuid}/roles/{roleName}/composites
+     *   → returns all roles assigned to this composite role
+     *
+     * POST   /admin/realms/{realm}/clients/{clientUuid}/roles/{roleName}/composites
+     *   → assigns a list of roles as composites (bulk assign)
+     *
+     * DELETE /admin/realms/{realm}/clients/{clientUuid}/roles/{roleName}/composites
+     *   → removes a list of roles from composites (single or bulk remove)
+     */
+    public static String roleCompositesUrl(KeycloakProperties props,
+                                           String clientUuid,
+                                           String roleName) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/clients/" + clientUuid
+                + "/roles/" + URLEncoder.encode(roleName, StandardCharsets.UTF_8)
+                + "/composites";
+    }
+
+
+    /**
+     * All groups in the realm.
+     * GET  /admin/realms/{realm}/groups          → list groups
+     * POST /admin/realms/{realm}/groups          → create group
+     */
+    public static String groupsUrl(KeycloakProperties props) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/groups";
+    }
+
+    /**
+     * Single group by id.
+     * GET    /admin/realms/{realm}/groups/{groupId} → get group
+     * DELETE /admin/realms/{realm}/groups/{groupId} → delete group
+     */
+    public static String groupByIdUrl(KeycloakProperties props, String groupId) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/groups/" + groupId;
+    }
+
+    /**
+     * Client-scoped role mappings for a group.
+     * GET    /admin/realms/{realm}/groups/{groupId}/role-mappings/clients/{clientUuid}
+     *   → list role bundles assigned to this group from a specific client
+     * POST   /admin/realms/{realm}/groups/{groupId}/role-mappings/clients/{clientUuid}
+     *   → assign role bundles from a client to this group
+     * DELETE /admin/realms/{realm}/groups/{groupId}/role-mappings/clients/{clientUuid}
+     *   → remove role bundles from this group
+     */
+    public static String groupClientRoleMappingsUrl(KeycloakProperties props,
+                                                    String groupId,
+                                                    String clientUuid) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/groups/" + groupId
+                + "/role-mappings/clients/" + clientUuid;
+    }
+
+    /**
+     * Members of a group (users).
+     * GET  /admin/realms/{realm}/groups/{groupId}/members → list members
+     * Supports ?first={offset}&max={limit} query params for pagination.
+     */
+    public static String groupMembersUrl(KeycloakProperties props, String groupId) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/groups/" + groupId
+                + "/members";
+    }
+
+    /**
+     * Group membership for a specific user.
+     * PUT    /admin/realms/{realm}/users/{keycloakId}/groups/{groupId} → add user to group
+     * DELETE /admin/realms/{realm}/users/{keycloakId}/groups/{groupId} → remove user from group
+     *
+     * Note: Keycloak manages group membership from the user side, not the group side.
+     */
+    public static String userGroupMembershipUrl(KeycloakProperties props,
+                                                String keycloakId,
+                                                String groupId) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/users/" + keycloakId
+                + "/groups/" + groupId;
+    }
 }

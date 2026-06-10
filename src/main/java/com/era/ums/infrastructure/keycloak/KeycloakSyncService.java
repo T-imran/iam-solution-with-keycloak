@@ -2,6 +2,8 @@ package com.era.ums.infrastructure.keycloak;
 
 import com.era.ums.infrastructure.keycloak.dto.KeycloakClientRepresentation;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakConsentRepresentation;
+import com.era.ums.infrastructure.keycloak.dto.KeycloakGroupRepresentation;
+import com.era.ums.infrastructure.keycloak.dto.KeycloakRoleRepresentation;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakSessionRepresentation;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
 import com.era.ums.modules.users.dto.CreateUserRequest;
@@ -145,5 +147,90 @@ public class KeycloakSyncService {
 
     public List<KeycloakClientRepresentation> listClients() {
         return keycloakAdminClient.listClients();
+    }
+
+
+    public void createClientRole(String clientUuid, String name, String description) {
+        keycloakAdminClient.createClientRole(clientUuid, name, description);
+    }
+
+    public List<KeycloakRoleRepresentation> listClientRoles(String clientUuid) {
+        return keycloakAdminClient.listClientRoles(clientUuid);
+    }
+
+    public KeycloakRoleRepresentation getClientRole(String clientUuid, String roleName) {
+        return keycloakAdminClient.getClientRole(clientUuid, roleName);
+    }
+
+    public void deleteClientRole(String clientUuid, String roleName) {
+        keycloakAdminClient.deleteClientRole(clientUuid, roleName);
+    }
+
+    public void createBundleRole(String clientUuid, String name, String description) {
+        keycloakAdminClient.createBundleRole(clientUuid, name, description);
+    }
+
+    public void addRoleComposites(String clientUuid,
+                                  String bundleName,
+                                  List<KeycloakRoleRepresentation> permissions) {
+        keycloakAdminClient.addRoleComposites(clientUuid, bundleName, permissions);
+    }
+
+    public List<KeycloakRoleRepresentation> getRoleComposites(String clientUuid,
+                                                              String bundleName) {
+        return keycloakAdminClient.getRoleComposites(clientUuid, bundleName);
+    }
+
+    public void removeRoleComposite(String clientUuid,
+                                    String bundleName,
+                                    KeycloakRoleRepresentation permission) {
+        keycloakAdminClient.removeRoleComposite(clientUuid, bundleName, permission);
+    }
+
+    public void createGroup(String name, String description) {
+        keycloakAdminClient.createGroup(name, description);
+    }
+
+    public List<KeycloakGroupRepresentation> listGroups() {
+        return keycloakAdminClient.listGroups();
+    }
+
+    public KeycloakGroupRepresentation getGroup(String groupId) {
+        return keycloakAdminClient.getGroup(groupId);
+    }
+
+    public void deleteGroup(String groupId) {
+        keycloakAdminClient.deleteGroup(groupId);
+    }
+
+    public List<KeycloakRoleRepresentation> listGroupClientRoles(String groupId,
+                                                                 String clientUuid) {
+        return keycloakAdminClient.listGroupClientRoles(groupId, clientUuid);
+    }
+
+    public void addGroupClientRoles(String groupId,
+                                    String clientUuid,
+                                    List<KeycloakRoleRepresentation> roles) {
+        keycloakAdminClient.addGroupClientRoles(groupId, clientUuid, roles);
+    }
+
+    public void removeGroupClientRole(String groupId,
+                                      String clientUuid,
+                                      KeycloakRoleRepresentation role) {
+        keycloakAdminClient.removeGroupClientRole(groupId, clientUuid, role);
+    }
+
+    public List<KeycloakUserRepresentation> listGroupMembers(String groupId,
+                                                             int first,
+                                                             int max) {
+        return keycloakAdminClient.listGroupMembers(groupId, first, max);
+    }
+
+    public void addUserToGroup(String keycloakId, String groupId) {
+        keycloakAdminClient.addUserToGroup(keycloakId, groupId);
+    }
+
+    public void removeUserFromGroup(String keycloakId, String groupId) {
+        keycloakAdminClient.removeUserFromGroup(keycloakId, groupId);
     }
 }

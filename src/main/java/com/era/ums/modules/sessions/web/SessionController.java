@@ -5,6 +5,8 @@ import com.era.ums.modules.sessions.service.SessionService;
 import com.era.ums.shared.response.ApiResponse;
 import com.era.ums.shared.response.PagedResponse;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -56,6 +58,21 @@ public class SessionController {
         return ResponseEntity.ok(
                 ApiResponse.success(
                         sessionService.listUserSessions(userId,page,size)));
+    }
+
+    /**
+     * Current user's own active sessions — reads userId from JWT, no path param needed.
+     */
+    @GetMapping("/own")
+    public ResponseEntity<ApiResponse<PagedResponse<SessionResponse>>> listMySessions(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false, defaultValue = "0") int page,
+            @RequestParam(required = false, defaultValue = "20") int size) {
+
+        String userId = jwt.getSubject();
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        sessionService.listUserSessions(userId, page, size)));
     }
 
     /**

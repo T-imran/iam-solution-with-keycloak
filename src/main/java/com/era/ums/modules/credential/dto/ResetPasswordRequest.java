@@ -1,10 +1,12 @@
 package com.era.ums.modules.credential.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 @Data
+@Schema(name = "AdminResetPasswordRequest")
 public class ResetPasswordRequest {
 
     @NotBlank(message = "Password must not be blank")

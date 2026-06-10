@@ -41,13 +41,13 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers(
-                                "/api/auth/login",
-                                "/api/auth/refresh",
-                                "/api/auth/logout",
-                                "/api/auth/reset-password",
-                                "/api/auth/forgot-password/request-otp",
-                                "/api/auth/forgot-password/verify-otp",
-                                "/api/auth/forgot-password/reset-password"
+                                "/api/v1/auth/login",
+                                "/api/v1/auth/refresh",
+                                "/api/v1/auth/logout",
+                                "/api/v1/auth/reset-password",
+                                "/api/v1/auth/forgot-password/request-otp",
+                                "/api/v1/auth/forgot-password/verify-otp",
+                                "/api/v1/auth/forgot-password/reset-password"
                         ).permitAll()
                         // Everything else requires a valid JWT
                         .anyRequest().authenticated()

@@ -13,6 +13,8 @@ import com.era.ums.modules.otp.domain.OtpRequest;
 import com.era.ums.modules.otp.repository.OtpRequestRepository;
 import com.era.ums.shared.enums.OtpRequestMethod;
 import com.era.ums.shared.exception.ResourceNotFoundException;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,29 +23,36 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
+@Slf4j
 @Service
 public class OtpService {
+
+    private static final String STATIC_OTP = "123456";
 
     private final KeycloakSyncService keycloakSyncService;
     private final OtpRequestRepository otpRequestRepository;
     private final NotificationService notificationService;
     private final OtpProperties otpProperties;
+    private final Environment environment;
 
     public OtpService(
             KeycloakSyncService keycloakSyncService,
             OtpRequestRepository otpRequestRepository,
             NotificationService notificationService,
-            OtpProperties otpProperties) {
+            OtpProperties otpProperties,
+            Environment environment) {
         this.keycloakSyncService = keycloakSyncService;
         this.otpRequestRepository = otpRequestRepository;
         this.notificationService = notificationService;
         this.otpProperties = otpProperties;
+        this.environment = environment;
     }
 
     @Transactional
@@ -169,6 +178,11 @@ public class OtpService {
     }
 
     private String generateOtp() {
+        if (Arrays.stream(environment.getActiveProfiles())
+                .anyMatch(p -> p.equals("local") || p.equals("dev"))) {
+            log.info("[DEV] Static OTP is active — use {} for testing", STATIC_OTP);
+            return STATIC_OTP;
+        }
         int upperBound = (int) Math.pow(10, otpProperties.getLength());
         int lowerBound = (int) Math.pow(10, otpProperties.getLength() - 1);
         return String.valueOf(ThreadLocalRandom.current().nextInt(lowerBound, upperBound));
