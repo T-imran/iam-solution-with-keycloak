@@ -281,6 +281,22 @@ public class KeycloakAdminClient {
         }
     }
 
+    public List<Map<String, Object>> listUserCredentials(String keycloakId) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminUserCredentialsUrl(keycloakProperties, keycloakId);
+
+        try {
+            List<Map<String, Object>> response = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return response != null ? response : List.of();
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to list credentials for user: " + keycloakId, ex);
+        }
+    }
+
     public void resetUserPassword(String keycloakId, String newPassword, boolean temporary) {
         String accessToken = getAdminAccessToken();
         String resetPasswordUrl = KeycloakEndpoints.adminUserResetPasswordUrl(keycloakProperties, keycloakId);
