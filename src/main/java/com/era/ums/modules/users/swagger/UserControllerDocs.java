@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
-@Tag(name = "User Management", description = "Back-office administrative APIs for configuring identity provisions, user registrations, profiles, and state controls.")
+@Tag(name = "User Management", description = "Admin APIs for creating and managing user accounts. All operations are backed by Keycloak — there is no local user table.")
 @SecurityRequirement(name = "bearerAuth")
 public interface UserControllerDocs {
 
@@ -27,21 +27,21 @@ public interface UserControllerDocs {
     // API 1 — POST /api/v1/users
     // -------------------------------------------------------------------------
     @Operation(
-            summary = "Create back-office user identity",
+            summary = "Create a new user",
             description = """
-                    Registers a unique user profile inside the centralized identity broker system.
-                    
-                    **Validation & Field Scoping:**
-                    - Key profile identifiers such as username and primary email configuration must be valid.
-                    - Newly initialized system roles can optionally be passed to sync structural permissions immediately.
-                    
-                    **Access Rule:** Restricted to administrative management roles.
+                    Creates a new user account in Keycloak. A secure temporary password is auto-generated
+                    and assigned — the user must change it on first login.
+
+                    **Notes:**
+                    - `username`, `email`, and `mobileNumber` must be unique across all users.
+                    - `forceChangePassword` will always be `true` for newly created users.
+                    - The temporary password is not returned in the response. Share it with the user through a secure channel.
                     """
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "201",
-                    description = "User account provisioned and synchronized successfully",
+                    description = "User created successfully",
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(value = """
@@ -49,24 +49,26 @@ public interface UserControllerDocs {
                                       "success": true,
                                       "message": "User created successfully",
                                       "data": {
-                                        "userId": "e231cfdb-b3a0-4c49-957d-c780d774d7f1",
-                                        "username": "ahmed.dhaka",
-                                        "email": "ahmed@era.com",
-                                        "enabled": true,
-                                        "emailVerified": true,
-                                        "attributes": {
-                                          "branch_code": ["010"]
-                                        },
-                                        "createdAt": "2026-06-09T16:22:11Z"
+                                        "id": "071af8b2-02b9-47b1-aad0-2a3dc646224d",
+                                        "username": "ahmed.khan",
+                                        "email": "ahmed.khan@era.com",
+                                        "emailVerified": false,
+                                        "firstName": "Ahmed",
+                                        "lastName": "Khan",
+                                        "mobileNumber": "01813484333",
+                                        "isActive": true,
+                                        "forceChangePassword": true,
+                                        "createdAt": "2026-06-09T10:00:00.000Z",
+                                        "bruteForceStatus": null
                                       },
-                                      "timestamp": "2026-06-09T16:22:11.412Z"
+                                      "timestamp": "2026-06-09T10:00:00.412Z"
                                     }
                                     """)
                     )
             ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid payload constraints or identity attribute uniqueness conflict"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Missing or invalid bearer authorization token"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Access denied — Sufficient administrative execution clearance missing")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Validation failed or username/email/mobile already exists"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Missing or expired bearer token"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Insufficient permissions")
     })
     ResponseEntity<ApiResponse<UserResponse>> createUser(@Valid @RequestBody CreateUserRequest request);
 
@@ -74,21 +76,25 @@ public interface UserControllerDocs {
     // API 2 — GET /api/v1/users
     // -------------------------------------------------------------------------
     @Operation(
-            summary = "Filter and list user rosters",
+            summary = "List users",
             description = """
-                    Fetches a paginated summary roster of system accounts using composite contextual filters.
-                    
-                    **Filter Rules:**
-                    - Providing `search` scans fuzzy structural metadata fields across configurations.
-                    - Specific filters like `username` or `email` evaluate precise profile values.
-                    
-                    **Access Rule:** Restricted to administrative management roles.
+                    Returns a paginated list of users. Supports filtering by name, username, or email.
+
+                    **Filter behaviour:**
+                    - `search` does a fuzzy match across first name, last name, username, and email.
+                    - `username` and `email` are exact-match filters.
+                    - Filters can be combined.
+
+                    **Notes:**
+                    - `bruteForceStatus` shows the user's current login failure state from Keycloak.
+                      `disabled: true` means the user is temporarily locked due to too many failed attempts.
+                    - `forceChangePassword: true` means the user has not yet changed their temporary password.
                     """
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "200",
-                    description = "Paginated users list returned successfully",
+                    description = "User list returned successfully",
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(value = """
@@ -97,15 +103,22 @@ public interface UserControllerDocs {
                                       "data": {
                                         "content": [
                                           {
-                                            "userId": "e231cfdb-b3a0-4c49-957d-c780d774d7f1",
-                                            "username": "ahmed.dhaka",
-                                            "email": "ahmed@era.com",
-                                            "enabled": true,
+                                            "id": "071af8b2-02b9-47b1-aad0-2a3dc646224d",
+                                            "username": "ahmed.khan",
+                                            "email": "ahmed.khan@era.com",
                                             "emailVerified": true,
-                                            "attributes": {
-                                              "branch_code": ["010"]
-                                            },
-                                            "createdAt": "2026-06-09T16:22:11Z"
+                                            "firstName": "Ahmed",
+                                            "lastName": "Khan",
+                                            "mobileNumber": "01813484333",
+                                            "isActive": true,
+                                            "forceChangePassword": false,
+                                            "createdAt": "2026-06-08T22:03:27.467Z",
+                                            "bruteForceStatus": {
+                                              "numFailures": 0,
+                                              "disabled": false,
+                                              "lastIPFailure": "n/a",
+                                              "lastFailure": 0
+                                            }
                                           }
                                         ],
                                         "page": 0,
@@ -114,48 +127,50 @@ public interface UserControllerDocs {
                                         "totalPages": 1,
                                         "last": true
                                       },
-                                      "timestamp": "2026-06-09T16:25:00.000Z"
+                                      "timestamp": "2026-06-09T10:05:00.000Z"
                                     }
                                     """)
                     )
             ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Authorization signature verification failed"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Access denied")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Missing or expired bearer token"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Insufficient permissions")
     })
     ResponseEntity<ApiResponse<PagedResponse<UserResponse>>> listUsers(
-            @Parameter(description = "Fuzzy keyword for global cross-attribute profile lookup") @RequestParam(required = false) String search,
-            @Parameter(description = "Explicit filter check for targeted username field matching") @RequestParam(required = false) String username,
-            @Parameter(description = "Explicit filter check for precise account email matching") @RequestParam(required = false) String email,
-            @Parameter(description = "Zero-indexed pagination block target pointer", example = "0") @RequestParam(defaultValue = "0") int page,
-            @Parameter(description = "Roster records segment sizing limit boundary configuration", example = "20") @RequestParam(defaultValue = "20") int size);
+            @Parameter(description = "Fuzzy search across first name, last name, username, and email") @RequestParam(required = false) String search,
+            @Parameter(description = "Exact username match") @RequestParam(required = false) String username,
+            @Parameter(description = "Exact email match") @RequestParam(required = false) String email,
+            @Parameter(description = "Page number, zero-based", example = "0") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Number of records per page", example = "20") @RequestParam(defaultValue = "20") int size);
 
     // -------------------------------------------------------------------------
     // API 3 — GET /api/v1/users/suggest-password
     // -------------------------------------------------------------------------
     @Operation(
-            summary = "Generate randomized policy password suggestion",
+            summary = "Generate a suggested password",
             description = """
-                    Utility calculation logic providing an optimized, randomly compiled credentials text string.
-                    Returned plain string fulfills security configuration criteria (length, character classes, entropy).
-                    
-                    **Access Rule:** Restricted to administrative management roles.
+                    Returns a randomly generated password that satisfies common password policy requirements
+                    (minimum 12 characters, uppercase, lowercase, digit, special character).
+
+                    **Note:** This is a helper for the admin UI to prefill the password field when creating a user.
+                    The returned password is not stored anywhere — it is only returned in this response.
                     """
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "200",
-                    description = "Password recommendation built successfully",
+                    description = "Suggested password generated successfully",
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(value = """
                                     {
                                       "success": true,
                                       "data": "kX7$mP9#qZ2!vW",
-                                      "timestamp": "2026-06-09T16:28:44.102Z"
+                                      "timestamp": "2026-06-09T10:10:00.000Z"
                                     }
                                     """)
                     )
-            )
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Missing or expired bearer token")
     })
     ResponseEntity<ApiResponse<String>> suggestPassword();
 
@@ -163,60 +178,75 @@ public interface UserControllerDocs {
     // API 4 — GET /api/v1/users/{userID}
     // -------------------------------------------------------------------------
     @Operation(
-            summary = "Get single user account record details",
+            summary = "Get user details",
             description = """
-                    Inspects and yields the definitive snapshot model configuration for a single targeted user entity profile identifier.
-                    
-                    **Access Rule:** Restricted to administrative management roles.
+                    Returns the full profile of a single user by their Keycloak user ID.
+
+                    **Notes:**
+                    - `bruteForceStatus.disabled: true` means the user is currently locked out due to repeated failed login attempts.
+                      An admin can unlock the user via the Brute Force API.
+                    - `bruteForceStatus.numFailures` resets to 0 after the lockout duration expires or after a manual unlock.
+                    - `forceChangePassword: true` means the user still has a temporary password and has not logged in yet.
                     """
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "200",
-                    description = "Identified profile record fetched successfully",
+                    description = "User details returned successfully",
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(value = """
                                     {
                                       "success": true,
                                       "data": {
-                                        "userId": "e231cfdb-b3a0-4c49-957d-c780d774d7f1",
-                                        "username": "ahmed.dhaka",
-                                        "email": "ahmed@era.com",
-                                        "enabled": true,
+                                        "id": "071af8b2-02b9-47b1-aad0-2a3dc646224d",
+                                        "username": "ahmed.khan",
+                                        "email": "ahmed.khan@era.com",
                                         "emailVerified": true,
-                                        "attributes": {
-                                          "branch_code": ["010"]
-                                        },
-                                        "createdAt": "2026-06-09T16:22:11Z"
+                                        "firstName": "Ahmed",
+                                        "lastName": "Khan",
+                                        "mobileNumber": "01813484333",
+                                        "isActive": true,
+                                        "forceChangePassword": false,
+                                        "createdAt": "2026-06-08T22:03:27.467Z",
+                                        "bruteForceStatus": {
+                                          "numFailures": 0,
+                                          "disabled": false,
+                                          "lastIPFailure": "192.168.1.10",
+                                          "lastFailure": 1749420207467
+                                        }
                                       },
-                                      "timestamp": "2026-06-09T16:30:00.000Z"
+                                      "timestamp": "2026-06-09T10:15:00.000Z"
                                     }
                                     """)
                     )
             ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Target identity allocation path key context mapping resource not found")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Missing or expired bearer token"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "User not found")
     })
     ResponseEntity<ApiResponse<UserResponse>> getSingleUser(
-            @Parameter(description = "Primary underlying database or provider configuration lookup identity string reference key", example = "e231cfdb-b3a0-4c49-957d-c780d774d7f1", required = true)
+            @Parameter(description = "Keycloak user UUID", example = "071af8b2-02b9-47b1-aad0-2a3dc646224d", required = true)
             @PathVariable String userID);
 
     // -------------------------------------------------------------------------
     // API 5 — PATCH /api/v1/users/{userID}
     // -------------------------------------------------------------------------
     @Operation(
-            summary = "Patch modify explicit identity profile variables",
+            summary = "Update user profile",
             description = """
-                    Executes non-destructive model attribute updates inside an identified record structure context block.
-                    Null fields received on target request elements parameters are safely disregarded to ensure delta preservation values remain unaltered.
-                    
-                    **Access Rule:** Restricted to administrative management roles.
+                    Partially updates a user's profile. Only fields included in the request body are updated —
+                    omitted fields are left unchanged.
+
+                    **Notes:**
+                    - At least one field must be provided.
+                    - `username`, `email`, and `mobileNumber` are validated for uniqueness before saving.
+                    - `password` cannot be changed through this endpoint. Use the credential reset API instead.
                     """
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "200",
-                    description = "User attributes mutated successfully",
+                    description = "User profile updated successfully",
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(value = """
@@ -224,25 +254,34 @@ public interface UserControllerDocs {
                                       "success": true,
                                       "message": "User updated successfully",
                                       "data": {
-                                        "userId": "e231cfdb-b3a0-4c49-957d-c780d774d7f1",
-                                        "username": "ahmed.dhaka",
+                                        "id": "071af8b2-02b9-47b1-aad0-2a3dc646224d",
+                                        "username": "ahmed.khan",
                                         "email": "ahmed.updated@era.com",
-                                        "enabled": true,
                                         "emailVerified": true,
-                                        "attributes": {
-                                          "branch_code": ["020"]
-                                        },
-                                        "createdAt": "2026-06-09T16:22:11Z"
+                                        "firstName": "Ahmed",
+                                        "lastName": "Khan",
+                                        "mobileNumber": "01813484333",
+                                        "isActive": true,
+                                        "forceChangePassword": false,
+                                        "createdAt": "2026-06-08T22:03:27.467Z",
+                                        "bruteForceStatus": {
+                                          "numFailures": 0,
+                                          "disabled": false,
+                                          "lastIPFailure": "n/a",
+                                          "lastFailure": 0
+                                        }
                                       },
-                                      "timestamp": "2026-06-09T16:35:00.000Z"
+                                      "timestamp": "2026-06-09T10:20:00.000Z"
                                     }
                                     """)
                     )
             ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Profile modification data payload structural validation constraints execution failure")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "No fields provided, or username/email/mobile already taken by another user"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Missing or expired bearer token"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "User not found")
     })
     ResponseEntity<ApiResponse<UserResponse>> patchUser(
-            @Parameter(description = "Target identification directory string key", example = "e231cfdb-b3a0-4c49-957d-c780d774d7f1", required = true)
+            @Parameter(description = "Keycloak user UUID", example = "071af8b2-02b9-47b1-aad0-2a3dc646224d", required = true)
             @PathVariable String userID,
             @RequestBody UpdateUserRequest request);
 
@@ -250,18 +289,21 @@ public interface UserControllerDocs {
     // API 6 — PATCH /api/v1/users/{userID}/status
     // -------------------------------------------------------------------------
     @Operation(
-            summary = "Modify user profile lifecycle enabling flags state",
+            summary = "Enable or disable a user account",
             description = """
-                    Performs isolated mutations directly evaluating profile usability lifecycles.
-                    Flipping `enabled: false` cleanly cuts token request grants processing contexts globally without deleting baseline metadata.
-                    
-                    **Access Rule:** Restricted to administrative management roles.
+                    Activates or deactivates a user account. A disabled user cannot log in or obtain tokens.
+
+                    **Notes:**
+                    - Disabling a user does **not** delete the account or revoke existing active sessions.
+                      Active sessions will expire naturally unless revoked separately via the Sessions API.
+                    - Re-enabling restores full login access immediately.
+                    - Returns `400` if the user is already in the requested state.
                     """
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "200",
-                    description = "Lifecycle operational flag changed status seamlessly",
+                    description = "User status updated successfully",
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(value = """
@@ -269,14 +311,17 @@ public interface UserControllerDocs {
                                       "success": true,
                                       "message": "User disabled successfully",
                                       "data": null,
-                                      "timestamp": "2026-06-09T16:40:00.000Z"
+                                      "timestamp": "2026-06-09T10:25:00.000Z"
                                     }
                                     """)
                     )
-            )
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "User is already in the requested state"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Missing or expired bearer token"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "User not found")
     })
     ResponseEntity<ApiResponse<String>> updateUserStatus(
-            @Parameter(description = "Target identification directory string key", example = "e231cfdb-b3a0-4c49-957d-c780d774d7f1", required = true)
-            @PathVariable("userID") String keycloakId, // Explicitly corrected binding route target element link context parameters mappings
+            @Parameter(description = "Keycloak user UUID", example = "071af8b2-02b9-47b1-aad0-2a3dc646224d", required = true)
+            @PathVariable("userID") String keycloakId,
             @Valid @RequestBody UpdateUserStatusRequest request);
 }

@@ -13,6 +13,7 @@ import com.era.ums.modules.auth.dto.VerifyForgotPasswordOtpRequest;
 import com.era.ums.modules.auth.dto.VerifyForgotPasswordOtpResponse;
 import com.era.ums.modules.auth.service.AuthService;
 import com.era.ums.modules.auth.service.CurrentUserResolver;
+import com.era.ums.modules.auth.swagger.AuthControllerDocs;
 import com.era.ums.shared.response.ApiResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -26,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/auth")
-public class AuthController {
+public class AuthController implements AuthControllerDocs {
 
     private final CurrentUserResolver currentUserResolver;
     private final AuthService authService;

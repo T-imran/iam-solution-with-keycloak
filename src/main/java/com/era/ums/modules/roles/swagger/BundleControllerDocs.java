@@ -21,55 +21,49 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.List;
 
-@Tag(name = "Role Bundle Management", description = "Back-office administrative APIs for defining, structuring, and composing composite structural role bundles mapping multiple leaf permissions.")
+@Tag(name = "Role Bundle Management", description = "APIs for managing role bundles. A role bundle is a named collection of permissions (e.g. BRANCH_MANAGER bundles USER_VIEW + LOAN_APPROVE). Bundles are assigned to groups or directly to users — not permissions individually.")
 @SecurityRequirement(name = "bearerAuth")
 public interface BundleControllerDocs {
-
-    // =========================================================================
-    // SECTION 1 — Bundle CRUD
-    // =========================================================================
 
     // -------------------------------------------------------------------------
     // API 1 — POST /api/v1/roles/clients/{clientUuid}/roles
     // -------------------------------------------------------------------------
     @Operation(
-            summary = "Create functional composite role bundle",
+            summary = "Create a role bundle",
             description = """
-                    Provisions a new composite structural grouping container (parent role) under the designated application client's perimeter.
-                    
-                    **Validation Rules:**
-                    - The group bundle identifier tag name must follow strict operational naming schemas (e.g., `BRANCH_MANAGER`).
-                    
-                    **Access Rule:** Authorized access restricted to administrative configuration roles.
+                    Creates a new role bundle (composite client role) under the specified client.
+
+                    **Notes:**
+                    - Bundle names must be uppercase with underscores only — e.g. `BRANCH_MANAGER`, `LOAN_OFFICER`.
+                    - A newly created bundle has no permissions. Use the assign-permissions endpoint to add them.
+                    - Bundles are scoped to a client — the same bundle name can exist under different clients.
                     """
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "201",
-                    description = "Composite role group bundle container mapped successfully",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": true,
-                                      "message": "Role bundle created successfully",
-                                      "data": {
-                                        "id": "b5c6d7e8-f9a0-1b2c-3d4e-5f6a7b8c9d0e",
-                                        "name": "BRANCH_MANAGER",
-                                        "description": "Composite structural container wrapping baseline administrative task keys",
-                                        "clientUuid": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
-                                      },
-                                      "timestamp": "2026-06-10T06:10:00.124Z"
-                                    }
-                                    """)
-                    )
+                    description = "Role bundle created successfully",
+                    content = @Content(mediaType = "application/json", examples = @ExampleObject(value = """
+                            {
+                              "success": true,
+                              "message": "Role bundle created successfully",
+                              "data": {
+                                "id": "b5c6d7e8-f9a0-1b2c-3d4e-5f6a7b8c9d0e",
+                                "name": "BRANCH_MANAGER",
+                                "description": "All permissions required for branch management",
+                                "clientId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+                                "permissions": []
+                              },
+                              "timestamp": "2026-06-10T06:10:00.124Z"
+                            }
+                            """))
             ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid payload validation rules execution failure"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Missing or invalid bearer token credentials block"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Sufficient administrative access privileges missing")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid name format or validation failed"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Missing or expired bearer token"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "A role bundle with this name already exists in the client")
     })
     ResponseEntity<ApiResponse<RoleBundleResponse>> createBundle(
-            @Parameter(description = "Target identification directory string key", example = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", required = true)
+            @Parameter(description = "Keycloak client UUID", example = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", required = true)
             @PathVariable String clientUuid,
             @Valid @RequestBody CreateRoleBundleRequest request);
 
@@ -77,173 +71,183 @@ public interface BundleControllerDocs {
     // API 2 — GET /api/v1/roles/clients/{clientUuid}/roles
     // -------------------------------------------------------------------------
     @Operation(
-            summary = "List paginated client composite bundles",
+            summary = "List role bundles for a client",
             description = """
-                    Compiles a sorted summary tracking roster containing all parent structural roles configured inside the targeted client workspace scope.
-                    
-                    **Access Rule:** Authorized access restricted to administrative roles.
+                    Returns a paginated list of all role bundles defined for the specified client, with their assigned permissions inline.
                     """
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "200",
-                    description = "Composite bundle roster generated successfully",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": true,
-                                      "data": {
-                                        "content": [
-                                          {
-                                            "id": "b5c6d7e8-f9a0-1b2c-3d4e-5f6a7b8c9d0e",
-                                            "name": "BRANCH_MANAGER",
-                                            "description": "Composite structural container wrapping baseline administrative task keys",
-                                            "clientUuid": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
-                                          }
-                                        ],
-                                        "page": 0,
-                                        "size": 20,
-                                        "totalElements": 1,
-                                        "totalPages": 1,
-                                        "last": true
-                                      },
-                                      "timestamp": "2026-06-10T06:12:00.000Z"
-                                    }
-                                    """)
-                    )
-            )
+                    description = "Role bundle list returned successfully",
+                    content = @Content(mediaType = "application/json", examples = @ExampleObject(value = """
+                            {
+                              "success": true,
+                              "data": {
+                                "content": [
+                                  {
+                                    "id": "b5c6d7e8-f9a0-1b2c-3d4e-5f6a7b8c9d0e",
+                                    "name": "BRANCH_MANAGER",
+                                    "description": "All permissions required for branch management",
+                                    "clientId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+                                    "permissions": [
+                                      {
+                                        "id": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
+                                        "name": "USER_VIEW",
+                                        "description": "Allows viewing user profiles",
+                                        "clientId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+                                      }
+                                    ]
+                                  }
+                                ],
+                                "page": 0,
+                                "size": 20,
+                                "totalElements": 1,
+                                "totalPages": 1,
+                                "last": true
+                              },
+                              "timestamp": "2026-06-10T06:12:00.000Z"
+                            }
+                            """))
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Missing or expired bearer token")
     })
     ResponseEntity<ApiResponse<PagedResponse<RoleBundleResponse>>> listBundles(
-            @Parameter(description = "Target client context resource UUID pointer", example = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", required = true)
+            @Parameter(description = "Keycloak client UUID", example = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", required = true)
             @PathVariable String clientUuid,
-            @Parameter(description = "Zero-indexed pagination block target pointer", example = "0") @RequestParam(defaultValue = "0") int page,
-            @Parameter(description = "Roster records segment sizing limit boundary configuration", example = "20") @RequestParam(defaultValue = "20") int size);
+            @Parameter(description = "Page number, zero-based", example = "0") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Number of records per page", example = "20") @RequestParam(defaultValue = "20") int size);
 
     // -------------------------------------------------------------------------
     // API 3 — GET /api/v1/roles/clients/{clientUuid}/roles/{name}
     // -------------------------------------------------------------------------
     @Operation(
-            summary = "Fetch explicit role bundle snapshot",
+            summary = "Get a role bundle by name",
             description = """
-                    Inspects and yields the precise underlying structural summary config profile for a singular bundle key referenced by name.
-                    
-                    **Access Rule:** Authorized access restricted to administrative roles.
+                    Returns the details of a single role bundle including all its assigned permissions.
                     """
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "200",
-                    description = "Target composite profile snapshot data block localized successfully",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": true,
-                                      "data": {
-                                        "id": "b5c6d7e8-f9a0-1b2c-3d4e-5f6a7b8c9d0e",
-                                        "name": "BRANCH_MANAGER",
-                                        "description": "Composite structural container wrapping baseline administrative task keys",
-                                        "clientUuid": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
-                                      },
-                                      "timestamp": "2026-06-10T06:15:00.000Z"
-                                    }
-                                    """)
-                    )
+                    description = "Role bundle returned successfully",
+                    content = @Content(mediaType = "application/json", examples = @ExampleObject(value = """
+                            {
+                              "success": true,
+                              "data": {
+                                "id": "b5c6d7e8-f9a0-1b2c-3d4e-5f6a7b8c9d0e",
+                                "name": "BRANCH_MANAGER",
+                                "description": "All permissions required for branch management",
+                                "clientId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+                                "permissions": [
+                                  {
+                                    "id": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
+                                    "name": "USER_VIEW",
+                                    "description": "Allows viewing user profiles",
+                                    "clientId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+                                  }
+                                ]
+                              },
+                              "timestamp": "2026-06-10T06:15:00.000Z"
+                            }
+                            """))
             ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Target resource string or client context identifier not found")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Role bundle or client not found")
     })
     ResponseEntity<ApiResponse<RoleBundleResponse>> getBundle(
-            @Parameter(description = "Target identification directory string key", example = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", required = true)
+            @Parameter(description = "Keycloak client UUID", example = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", required = true)
             @PathVariable String clientUuid,
-            @Parameter(description = "Strict textual unique name reference key of the composite target", example = "BRANCH_MANAGER", required = true)
+            @Parameter(description = "Role bundle name", example = "BRANCH_MANAGER", required = true)
             @PathVariable String name);
 
     // -------------------------------------------------------------------------
     // API 4 — DELETE /api/v1/roles/clients/{clientUuid}/roles/{name}
     // -------------------------------------------------------------------------
     @Operation(
-            summary = "Evict composite role bundle context",
+            summary = "Delete a role bundle",
             description = """
-                    Deletes an identified parent bundle mapping framework configurations permanently. 
-                    
-                    **System Impact Behavior:**
-                    - Children permission flags assigned within this envelope structure are untouched.
-                    - Inherited mapping groups mapping this specific string token header will instantly face token validation drops across execution parameters.
-                    
-                    **Access Rule:** Authorized access restricted to administrative configuration roles.
+                    Permanently deletes a role bundle from the specified client.
+
+                    **Warning:**
+                    - Deleting a bundle removes it from all groups and users it was assigned to.
+                    - The individual permissions inside the bundle are NOT deleted — only the bundle itself is removed.
+                    - Users who had access through this bundle will lose it immediately.
                     """
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "200",
-                    description = "Composite role context deleted successfully from internal configurations",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": true,
-                                      "message": "Role bundle deleted successfully",
-                                      "data": null,
-                                      "timestamp": "2026-06-10T06:18:00.000Z"
-                                    }
-                                    """)
-                    )
+                    description = "Role bundle deleted successfully",
+                    content = @Content(mediaType = "application/json", examples = @ExampleObject(value = """
+                            {
+                              "success": true,
+                              "message": "Role bundle deleted successfully",
+                              "data": null,
+                              "timestamp": "2026-06-10T06:18:00.000Z"
+                            }
+                            """))
             ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Target tracking key paths not found context parameters references")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Role bundle or client not found")
     })
     ResponseEntity<ApiResponse<String>> deleteBundle(
-            @Parameter(description = "Target identification directory string key", example = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", required = true)
+            @Parameter(description = "Keycloak client UUID", example = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", required = true)
             @PathVariable String clientUuid,
-            @Parameter(description = "Strict textual unique name reference key of the composite target to evict", example = "BRANCH_MANAGER", required = true)
+            @Parameter(description = "Role bundle name to delete", example = "BRANCH_MANAGER", required = true)
             @PathVariable String name);
-
-
-    // =========================================================================
-    // SECTION 2 — Permission Composition
-    // =========================================================================
 
     // -------------------------------------------------------------------------
     // API 5 — POST /api/v1/roles/clients/{clientUuid}/roles/{name}/permissions
     // -------------------------------------------------------------------------
     @Operation(
-            summary = "Compose and assign granular permissions to bundle",
+            summary = "Assign permissions to a role bundle",
             description = """
-                    Composes a matrix link attaching multiple granular, fine-grained leaf action permissions into an identified composite role bundle.
-                    
-                    **Behavior Rules:**
-                    - Receiving duplicate permission assignments already residing inside the structural collection envelope will execute safely without overriding state values.
-                    
-                    **Access Rule:** Authorized access restricted to administrative configuration assignment roles.
+                    Adds one or more permissions to a role bundle. The bundle becomes a composite role containing all assigned permissions.
+
+                    **Notes:**
+                    - All permission names in the request must already exist in the same client. Unknown names will be rejected by Keycloak.
+                    - Assigning a permission that is already in the bundle is safe — it will not cause duplicates.
+                    - Returns the updated bundle with all current permissions.
                     """
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "200",
-                    description = "Granular action rights assigned inside the composite tree successfully",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": true,
-                                      "message": "Permissions assigned successfully",
-                                      "data": {
-                                        "id": "b5c6d7e8-f9a0-1b2c-3d4e-5f6a7b8c9d0e",
-                                        "name": "BRANCH_MANAGER",
-                                        "description": "Composite structural container wrapping baseline administrative task keys",
-                                        "clientUuid": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
-                                      },
-                                      "timestamp": "2026-06-10T06:22:00.152Z"
-                                    }
-                                    """)
-                    )
+                    description = "Permissions assigned — updated bundle returned",
+                    content = @Content(mediaType = "application/json", examples = @ExampleObject(value = """
+                            {
+                              "success": true,
+                              "message": "Permissions assigned successfully",
+                              "data": {
+                                "id": "b5c6d7e8-f9a0-1b2c-3d4e-5f6a7b8c9d0e",
+                                "name": "BRANCH_MANAGER",
+                                "description": "All permissions required for branch management",
+                                "clientId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+                                "permissions": [
+                                  {
+                                    "id": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
+                                    "name": "USER_VIEW",
+                                    "description": "Allows viewing user profiles",
+                                    "clientId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+                                  },
+                                  {
+                                    "id": "f8e7d6c5-b4a3-2109-8765-4321fedcba98",
+                                    "name": "USER_CREATE",
+                                    "description": "Allows creating new user accounts",
+                                    "clientId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+                                  }
+                                ]
+                              },
+                              "timestamp": "2026-06-10T06:22:00.152Z"
+                            }
+                            """))
             ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Target composite path or target assigned list metadata keys missing mapping indicators")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Permission names list is empty"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Role bundle, client, or one of the permission names not found")
     })
     ResponseEntity<ApiResponse<RoleBundleResponse>> assignPermissions(
-            @Parameter(description = "Target identification directory string key", example = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", required = true)
+            @Parameter(description = "Keycloak client UUID", example = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", required = true)
             @PathVariable String clientUuid,
-            @Parameter(description = "Strict textual unique name reference key of the parent composite role bundle", example = "BRANCH_MANAGER", required = true)
+            @Parameter(description = "Role bundle name", example = "BRANCH_MANAGER", required = true)
             @PathVariable String name,
             @Valid @RequestBody AssignPermissionsRequest request);
 
@@ -251,86 +255,78 @@ public interface BundleControllerDocs {
     // API 6 — GET /api/v1/roles/clients/{clientUuid}/roles/{name}/permissions
     // -------------------------------------------------------------------------
     @Operation(
-            summary = "List all internal permissions contained inside bundle",
+            summary = "List permissions in a role bundle",
             description = """
-                    Inspects a composite parent role container configuration and yields a flat list summary of its compiled leaf permission components.
-                    
-                    **Access Rule:** Authorized access restricted to administrative roles.
+                    Returns all permissions currently assigned to the specified role bundle.
                     """
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "200",
-                    description = "Flat collection list of active child permissions returned successfully",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": true,
-                                      "data": [
-                                        {
-                                          "id": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
-                                          "name": "USER_VIEW",
-                                          "description": "Allows viewing administrative user rosters and detailed profiles",
-                                          "clientUuid": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
-                                        },
-                                        {
-                                          "id": "f8e7d6c5-b4a3-2109-8765-4321fedcba98",
-                                          "name": "USER_CREATE",
-                                          "description": "Allows provisioning fresh system account provisions",
-                                          "clientUuid": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
-                                        }
-                                      ],
-                                      "timestamp": "2026-06-10T06:25:00.000Z"
-                                    }
-                                    """)
-                    )
-            )
+                    description = "Permission list returned successfully",
+                    content = @Content(mediaType = "application/json", examples = @ExampleObject(value = """
+                            {
+                              "success": true,
+                              "data": [
+                                {
+                                  "id": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
+                                  "name": "USER_VIEW",
+                                  "description": "Allows viewing user profiles",
+                                  "clientId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+                                },
+                                {
+                                  "id": "f8e7d6c5-b4a3-2109-8765-4321fedcba98",
+                                  "name": "USER_CREATE",
+                                  "description": "Allows creating new user accounts",
+                                  "clientId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+                                }
+                              ],
+                              "timestamp": "2026-06-10T06:25:00.000Z"
+                            }
+                            """))
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Role bundle or client not found")
     })
     ResponseEntity<ApiResponse<List<PermissionResponse>>> listBundlePermissions(
-            @Parameter(description = "Target identification directory string key", example = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", required = true)
+            @Parameter(description = "Keycloak client UUID", example = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", required = true)
             @PathVariable String clientUuid,
-            @Parameter(description = "Strict textual unique name reference key of the parent bundle to inspect", example = "BRANCH_MANAGER", required = true)
+            @Parameter(description = "Role bundle name", example = "BRANCH_MANAGER", required = true)
             @PathVariable String name);
 
     // -------------------------------------------------------------------------
     // API 7 — DELETE /api/v1/roles/clients/{clientUuid}/roles/{name}/permissions/{permissionName}
     // -------------------------------------------------------------------------
     @Operation(
-            summary = "Unassign and sever granular permission link from bundle",
+            summary = "Remove a permission from a role bundle",
             description = """
-                    Breaks an isolated validation link between an explicit child leaf permission entry and its composite parent wrapper block.
-                    
-                    **System Scope Context:**
-                    - The unassigned permission role string remains intact inside the core platform ecosystem repository.
-                    - It is only dropped out from the composition inheritance layout of this specific target bundle block.
-                    
-                    **Access Rule:** Authorized access restricted to administrative configuration assignment roles.
+                    Removes a single permission from a role bundle.
+
+                    **Notes:**
+                    - The permission itself is NOT deleted — it remains available in the client to be used in other bundles.
+                    - Only the link between this bundle and this permission is removed.
+                    - Users and groups assigned this bundle will immediately lose access to the removed permission.
                     """
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "200",
-                    description = "Granular leaf permission unlinked from target bundle context matrix map successfully",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": true,
-                                      "message": "Permission removed from bundle successfully",
-                                      "data": null,
-                                      "timestamp": "2026-06-10T06:30:00.000Z"
-                                    }
-                                    """)
-                    )
+                    description = "Permission removed from bundle successfully",
+                    content = @Content(mediaType = "application/json", examples = @ExampleObject(value = """
+                            {
+                              "success": true,
+                              "message": "Permission removed from bundle successfully",
+                              "data": null,
+                              "timestamp": "2026-06-10T06:30:00.000Z"
+                            }
+                            """))
             ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Target composite path, target child permission name, or validation link context not found")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Role bundle, client, or permission not found")
     })
     ResponseEntity<ApiResponse<RoleBundleResponse>> removePermission(
-            @Parameter(description = "Target identification directory string key", example = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", required = true)
+            @Parameter(description = "Keycloak client UUID", example = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", required = true)
             @PathVariable String clientUuid,
-            @Parameter(description = "Strict textual unique name reference key of the parent composite bundle", example = "BRANCH_MANAGER", required = true)
+            @Parameter(description = "Role bundle name", example = "BRANCH_MANAGER", required = true)
             @PathVariable String name,
-            @Parameter(description = "Strict textual name string of the leaf permission target context to detach", example = "USER_VIEW", required = true)
+            @Parameter(description = "Permission name to remove from the bundle", example = "USER_VIEW", required = true)
             @PathVariable String permissionName);
 }
