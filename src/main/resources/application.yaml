@@ -24,6 +24,30 @@ spring:
           # Keycloak's public key endpoint — Spring Boot fetches and caches this automatically
           jwk-set-uri: ${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/certs
 
+
+
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    default-encoding: UTF-8
+
+    properties:
+      mail:
+        smtp:
+          from: ${MAIL_FROM}
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connection-timeout: 10000
+          timeout: 10000
+          write-timeout: 10000
+        transport:
+          protocol: smtp
+        debug: false   # keep in dev only; disable in prod
+
 keycloak:
   auth-server-url: ${KEYCLOAK_URL}
   realm: ${KEYCLOAK_REALM}

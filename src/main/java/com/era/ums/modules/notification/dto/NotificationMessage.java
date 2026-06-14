@@ -7,6 +7,7 @@ import lombok.Getter;
 @Builder
 public class NotificationMessage {
 
+    private NotificationType type;
     private String destination;
     private String subject;
     private String body;
