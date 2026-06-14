@@ -1,0 +1,114 @@
+version: '3.8'
+
+services:
+
+  # ============================================================
+  # PostgreSQL — single instance, two databases
+  #   - keycloak  : used by Keycloak internally
+  #   - ums_db    : used by the UMS Spring Boot application
+  # ============================================================
+  postgres-db:
+    image: postgres:16
+    container_name: ums-postgres
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: ums_user
+      POSTGRES_PASSWORD: ums_pass
+      POSTGRES_DB: ums_db           # default db; init.sql also creates keycloak db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ums_user -d ums_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ============================================================
+  # Keycloak — dev mode, backed by postgres
+  # Admin console: http://localhost:9191
+  # Realm endpoint: http://localhost:9191/realms/ums-realm
+  # ============================================================
+  keycloak:
+    image: quay.io/keycloak/keycloak:latest
+    container_name: ums-keycloak
+    command: start-dev
+    ports:
+      - "9191:8080"
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres-db:5432/keycloak
+      KC_DB_USERNAME: ums_user
+      KC_DB_PASSWORD: ums_pass
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+
+  # ============================================================
+  # UMS Backend — Spring Boot
+  # ============================================================
+  ums-backend:
+    build:
+      context: .
+      dockerfile: DockerFile
+    container_name: ums-backend
+    ports:
+      - "8089:8089" # Updated to match SERVER_PORT default 8089
+    environment:
+      # Database Configuration
+      DB_URL: jdbc:postgresql://10.11.204.29:5433/ums_db
+      DB_USERNAME: ums_user
+      DB_PASSWORD: ums_pass
+
+      # Keycloak Core & Resource Server Config
+      KEYCLOAK_URL: http://10.11.204.29:9191
+      KEYCLOAK_REALM: ums-realm
+      KEYCLOAK_SCOPE: openid profile email
+
+      # Keycloak Admin Client Config
+      KEYCLOAK_ADMIN_CLIENT_ID: ums-admin
+      KEYCLOAK_ADMIN_CLIENT_SECRET: eRvZbNHQDEAdmZZeVCIAGGeyQ4kYFLiZ
+
+      # Server Configurations
+      SERVER_PORT: 8089
+      CORS_ALLOWED_ORIGINS: http://10.11.204.29:4200 # Replace with your client origin if different
+
+      # Mail Configuration
+      MAIL_HOST: smtp.gmail.com # Replace with your actual SMTP host
+      MAIL_PORT: 587
+      MAIL_USERNAME: your-email@example.com
+      MAIL_PASSWORD: your-email-password
+      MAIL_FROM: no-reply@example.com
+
+      # OTP Configurations
+      OTP_EXPIRY_MINUTES: 5
+      OTP_MAX_ATTEMPTS: 5
+      OTP_RESET_WINDOW_MINUTES: 10
+      OTP_LENGTH: 6
+
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+
+  # ============================================================
+  # UMS Frontend — Angular
+  # Uncomment when ready to dockerize the frontend
+  # ============================================================
+  # ums-frontend:
+  #   build:
+  #     context: ./frontend
+  #     dockerfile: Dockerfile
+  #   container_name: ums-frontend
+  #   ports:
+  #     - "4200:80"
+  #   depends_on:
+  #     - ums-backend
+
+volumes:
+  postgres_data:
+    driver: local

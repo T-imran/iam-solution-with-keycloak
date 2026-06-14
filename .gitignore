@@ -1,5 +1,5 @@
 # Local dev config — never commit
-application-local.yml
+application-local.yaml
 .env
 
 # Maven
