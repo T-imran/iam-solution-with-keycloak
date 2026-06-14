@@ -158,6 +158,23 @@ public final class KeycloakEndpoints {
         return adminRealmUrl(properties) + "/clients";
     }
 
+    /**
+     * Returns a paginated list of clients with optional search.
+     * GET /admin/realms/{realm}/clients?max={fetchSize}
+     * @param props
+     * @param fetchSize
+     * @return
+     */
+    public static String adminClientsUrl(KeycloakProperties props,
+                                         int fetchSize) {
+
+        StringBuilder url = new StringBuilder(adminClientsUrl(props))
+                .append("?max=").append(fetchSize);
+
+
+        return url.toString();
+    }
+
     public static String adminRealmUrl(KeycloakProperties properties) {
         return properties.getAuthServerUrl() + ADMIN_SEGMENT + properties.getRealm();
     }
@@ -406,5 +423,43 @@ public final class KeycloakEndpoints {
                 + "/admin/realms/" + props.getRealm()
                 + "/users/" + keycloakId
                 + "/groups";
+    }
+
+    /**
+     * All role mappings for a group (direct client roles assigned to the group).
+     * GET /admin/realms/{realm}/groups/{groupId}/role-mappings
+     * Returns the same structure as user role-mappings: { realmMappings, clientMappings }.
+     */
+    public static String groupRoleMappingsUrl(KeycloakProperties props, String groupId) {
+        return groupByIdUrl(props, groupId) + "/role-mappings";
+    }
+
+    /**
+     * Count of all clients (applications) registered in the realm.
+     * GET /admin/realms/{realm}/clients/count
+     * @param props
+     * @return
+     */
+    public static String adminClientsCountUrl(KeycloakProperties props) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/clients/count";
+    }
+
+
+    /**
+     * Returns a single client by its internal Keycloak UUID.
+     * GET /admin/realms/{realm}/clients/{clientUuid}
+     *
+     * Deletes a client from Keycloak using its internal UUID.
+     * DELETE /admin/realms/{realm}/clients/{clientUuid}
+     *
+     * Updates the enabled status of a Keycloak client.
+     * PUT /admin/realms/{realm}/clients/{clientUuid}
+     */
+    public static String adminClientByUuidUrl(KeycloakProperties props, String clientUuid) {
+        return props.getAuthServerUrl()
+                + "/admin/realms/" + props.getRealm()
+                + "/clients/" + clientUuid;
     }
 }

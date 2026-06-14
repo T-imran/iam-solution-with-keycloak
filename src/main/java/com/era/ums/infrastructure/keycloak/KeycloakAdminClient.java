@@ -649,6 +649,28 @@ public class KeycloakAdminClient {
         }
     }
 
+    /**
+     * Lists all clients (applications) in the realm with pagination and optional search.
+     * GET /admin/realms/{realm}/clients?max={fetchSize}
+     * Used to resolve human-readable client names from clientId strings.
+     */
+    public List<KeycloakClientRepresentation> listClients(int fetchSize) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminClientsUrl(keycloakProperties,fetchSize);
+
+        try {
+            List<KeycloakClientRepresentation> clients = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+
+            return clients == null ? List.of() : clients;
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to list clients from Keycloak", ex);
+        }
+    }
+
     private String readMobileNumber(KeycloakUserRepresentation user) {
         if (user.getAttributes() == null || user.getAttributes().get("mobileNumber") == null) {
             return null;
@@ -1180,6 +1202,31 @@ public class KeycloakAdminClient {
     }
 
     /**
+     * Returns all role mappings assigned to a group across all clients and realm.
+     * Same response structure as getUserRoleMappings — clientMappings contains
+     * full KeycloakRoleRepresentation objects (id + name) per client.
+     *
+     * GET /admin/realms/{realm}/groups/{groupId}/role-mappings
+     */
+    public KeycloakUserRoleMappingRepresentation getGroupRoleMappings(String groupId) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.groupRoleMappingsUrl(keycloakProperties, groupId);
+
+        try {
+            KeycloakUserRoleMappingRepresentation mappings = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(KeycloakUserRoleMappingRepresentation.class);
+            return mappings != null ? mappings : new KeycloakUserRoleMappingRepresentation();
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException("Group not found with id: " + groupId);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to fetch role mappings for group: " + groupId, ex);
+        }
+    }
+
+    /**
      * Lists role bundles (client roles) assigned to a group from a specific client.
      *
      * GET /admin/realms/{realm}/groups/{groupId}/role-mappings/clients/{clientUuid}
@@ -1493,6 +1540,268 @@ public class KeycloakAdminClient {
         } catch (RestClientException ex) {
             throw new KeycloakSyncException(
                     "Failed to fetch groups for user: " + keycloakId, ex);
+        }
+    }
+
+
+    /**
+     * Registers a client in Keycloak and returns the assigned UUID.
+     *  Keycloak returns 201 with a Location header; the UUID is extracted from that header.
+     *
+     * POST /admin/realms/{realm}/clients
+     */
+     public String createClient(KeycloakClientRepresentation representation) {
+         String accessToken = getAdminAccessToken();
+         String url = KeycloakEndpoints.adminClientsUrl(keycloakProperties);
+
+         try {
+             var response = restClient.post()
+                     .uri(url)
+                     .header("Authorization", "Bearer " + accessToken)
+                     .contentType(MediaType.APPLICATION_JSON)
+                     .body(representation)
+                     .retrieve()
+                     .toBodilessEntity();
+
+             if (response.getHeaders().getLocation() == null) {
+                 throw new KeycloakSyncException("Keycloak returned no Location header after client creation");
+             }
+
+             // Location: .../clients/{uuid}
+             String location = response.getHeaders().getLocation().toString();
+             return location.substring(location.lastIndexOf('/') + 1);
+         } catch (RestClientException e) {
+             throw new KeycloakSyncException(
+                     "Failed to create client in Keycloak: ",  e);
+         }
+     }
+
+
+    /**
+     * Returns all clients from Keycloak with server-side offset pagination.
+     *
+     * @param first zero-based offset
+     * @param max   page size
+     *
+     * GET /admin/realms/{realm}/clients?first={offset}&max={limit}
+     */
+    public List<KeycloakClientRepresentation> listClients(int first, int max) {
+
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminClientsUrl(keycloakProperties);
+
+        try {
+
+            List<KeycloakClientRepresentation> clients = restClient.get()
+                    .uri(url + "?first=" + first + "&max=" + max)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+
+            return clients == null ? List.of() : clients;
+
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException(
+                    "Failed to list clients from Keycloak", ex);
+        }
+    }
+
+    /**
+     * Returns the total number of clients in Keycloak.
+     * GET /admin/realms/{realm}/clients/count
+     *
+     * @return
+     */
+    public int countClients(String search) {
+
+//        String accessToken = getAdminAccessToken();
+//        String url = KeycloakEndpoints.adminClientsCountUrl(keycloakProperties);
+//
+//        try {
+//
+//            Long count = restClient.get()
+//                    .uri(url)
+//                    .header("Authorization", "Bearer " + accessToken)
+//                    .retrieve()
+//                    .body(Long.class);
+//
+//            return count == null ? 0L : count;
+//
+//        } catch (RestClientException ex) {
+//
+//            throw new KeycloakSyncException(
+//                    "Failed to count clients from Keycloak", ex);
+//        }
+
+        // Keycloak has no count endpoint for clients.
+        // Caller should use last=true/false for navigation instead of totalElements.
+        return -1;
+    }
+
+
+    /**
+     * Returns a single client by its internal Keycloak UUID.
+     * GET /admin/realms/{realm}/clients/{clientUuid}
+     *
+     * @param clientUuid internal Keycloak client UUID
+     * @return matching client representation
+     */
+    public KeycloakClientRepresentation getClientById(String clientUuid) {
+
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminClientByUuidUrl(
+                keycloakProperties,
+                clientUuid
+        );
+
+        try {
+
+            KeycloakClientRepresentation client = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(KeycloakClientRepresentation.class);
+
+            if (client == null) {
+                throw new ResourceNotFoundException(
+                        "Client not found with uuid: " + clientUuid);
+            }
+
+            return client;
+
+        } catch (HttpClientErrorException.NotFound ex) {
+
+            throw new ResourceNotFoundException(
+                    "Client not found with uuid: " + clientUuid);
+
+        } catch (RestClientException ex) {
+
+            throw new KeycloakSyncException(
+                    "Failed to retrieve client from Keycloak: " + clientUuid,
+                    ex
+            );
+        }
+    }
+
+
+    /**
+     * Deletes a client from Keycloak using its internal UUID.
+     * DELETE /admin/realms/{realm}/clients/{clientUuid}
+     *
+     * @param clientUuid internal Keycloak client UUID
+     */
+    public void deleteClient(String clientUuid) {
+
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminClientByUuidUrl(
+                keycloakProperties,
+                clientUuid
+        );
+
+        try {
+
+            restClient.delete()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .toBodilessEntity();
+
+        } catch (HttpClientErrorException.NotFound ex) {
+
+            throw new ResourceNotFoundException(
+                    "Client not found with uuid: " + clientUuid);
+
+        } catch (RestClientException ex) {
+
+            throw new KeycloakSyncException(
+                    "Failed to delete client from Keycloak: " + clientUuid,
+                    ex
+            );
+        }
+    }
+
+
+    /**
+     * Updates the enabled status of a Keycloak client.
+     * PUT /admin/realms/{realm}/clients/{clientUuid}
+     *
+     * Keycloak requires full client representation for update operations,
+     * so the existing client is first fetched and then updated.
+     *
+     * @param clientUuid internal Keycloak client UUID
+     * @param enabled desired enabled status
+     */
+    public void setClientEnabled(String clientUuid,
+                                 boolean enabled) {
+
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminClientByUuidUrl(
+                keycloakProperties,
+                clientUuid
+        );
+
+        try {
+
+            KeycloakClientRepresentation client =
+                    getClientById(clientUuid);
+
+            client.setEnabled(enabled);
+
+            restClient.put()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .body(client)
+                    .retrieve()
+                    .toBodilessEntity();
+
+        } catch (HttpClientErrorException.NotFound ex) {
+
+            throw new ResourceNotFoundException(
+                    "Client not found with uuid: " + clientUuid);
+
+        } catch (RestClientException ex) {
+
+            throw new KeycloakSyncException(
+                    "Failed to update enabled status for client: "
+                            + clientUuid,
+                    ex
+            );
+        }
+    }
+
+
+    /**
+     * Checks whether a client already exists by clientId.
+     * GET /admin/realms/{realm}/clients?clientId={clientId}
+     *
+     * @param clientId human-facing client identifier
+     * @return true if client already exists
+     */
+    public boolean clientIdExists(String clientId) {
+
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminClientsUrl(
+                keycloakProperties
+        );
+
+        try {
+
+            List<KeycloakClientRepresentation> clients =
+                    restClient.get()
+                            .uri(url + "?clientId=" + clientId)
+                            .header("Authorization",
+                                    "Bearer " + accessToken)
+                            .retrieve()
+                            .body(new ParameterizedTypeReference<>() {});
+
+            return clients != null && !clients.isEmpty();
+
+        } catch (RestClientException ex) {
+
+            throw new KeycloakSyncException(
+                    "Failed to check existing clientId: " + clientId,
+                    ex
+            );
         }
     }
 
