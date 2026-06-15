@@ -24,6 +24,6 @@ ENV JAVA_OPTS=""
 # Copy built jar from build stage
 COPY --from=build /app/target/*.jar /app/app.jar
 
-EXPOSE 7078
+EXPOSE 8089
 
 ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar /app/app.jar"]

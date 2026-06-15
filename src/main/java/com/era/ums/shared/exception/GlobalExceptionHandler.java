@@ -13,6 +13,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import static com.era.ums.modules.auth.dto.LoginFailureReason.ACCOUNT_TEMPORARILY_LOCKED;
+import static com.era.ums.modules.auth.dto.LoginFailureReason.INVALID_CREDENTIALS;
+import static com.era.ums.modules.auth.dto.LoginFailureReason.USER_DISABLED;
+
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -41,12 +45,36 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error(ex.getMessage()));
     }
 
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<ApiResponse<Void>> handleInvalidCredentials(InvalidCredentialsException ex) {
+        log.warn("Invalid credentials: {}", ex.getMessage());
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body(ApiResponse.error(INVALID_CREDENTIALS.name(), ex.getMessage()));
+    }
+
+    @ExceptionHandler(UserDisabledException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUserDisabled(UserDisabledException ex) {
+        log.warn("Login rejected — account disabled: {}", ex.getMessage());
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body(ApiResponse.error(USER_DISABLED.name(), ex.getMessage()));
+    }
+
+    @ExceptionHandler(AccountTemporarilyLockedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAccountLocked(AccountTemporarilyLockedException ex) {
+        log.warn("Login rejected — account temporarily locked: {}", ex.getMessage());
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body(ApiResponse.error(ACCOUNT_TEMPORARILY_LOCKED.name(), ex.getMessage()));
+    }
+
     @ExceptionHandler(KeycloakSyncException.class)
     public ResponseEntity<ApiResponse<Void>> handleKeycloakSync(KeycloakSyncException ex) {
         log.error("Keycloak sync failed: {}", ex.getMessage(), ex);
         return ResponseEntity
                 .status(HttpStatus.BAD_GATEWAY)
-                .body(ApiResponse.error(ex.getMessage()));
+                .body(ApiResponse.error("Service temporarily unavailable. Please try again later."));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

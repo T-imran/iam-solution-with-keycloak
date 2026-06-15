@@ -2,8 +2,10 @@ package com.era.ums.modules.users.web;
 
 import com.era.ums.modules.users.dto.CreateUserRequest;
 import com.era.ums.modules.users.dto.UpdateUserRequest;
+import com.era.ums.modules.users.dto.UpdateUserStatusRequest;
 import com.era.ums.modules.users.dto.UserResponse;
 import com.era.ums.modules.users.service.UserService;
+import com.era.ums.modules.users.swagger.UserControllerDocs;
 import com.era.ums.shared.response.ApiResponse;
 import com.era.ums.shared.response.PagedResponse;
 import jakarta.validation.Valid;
@@ -12,8 +14,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/users")
-public class UserController {
+@RequestMapping("/api/v1/users")
+public class UserController implements UserControllerDocs {
 
     private final UserService userService;
 
@@ -49,23 +51,37 @@ public class UserController {
                 ApiResponse.success(userService.generateSuggestedPassword()));
     }
 
-    @GetMapping("/{keycloakId}")
-    public ResponseEntity<ApiResponse<UserResponse>> getSingleUser(@PathVariable String keycloakId) {
-        UserResponse response = userService.getSingleUser(keycloakId);
+    @GetMapping("/{userID}")
+    public ResponseEntity<ApiResponse<UserResponse>> getSingleUser(@PathVariable String userID) {
+        UserResponse response = userService.getSingleUser(userID);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
-    @PatchMapping("/{keycloakId}")
+    @PatchMapping("/{userID}")
     public ResponseEntity<ApiResponse<UserResponse>> patchUser(
-            @PathVariable String keycloakId,
+            @PathVariable String userID,
             @Valid @RequestBody UpdateUserRequest request) {
-        UserResponse response = userService.patchUser(keycloakId, request);
+        UserResponse response = userService.patchUser(userID, request);
         return ResponseEntity.ok(ApiResponse.success(response, "User updated successfully"));
     }
 
-    @DeleteMapping("/{keycloakId}")
-    public ResponseEntity<ApiResponse<String>> disableUser(@PathVariable String keycloakId) {
-        userService.disableUser(keycloakId);
-        return ResponseEntity.ok(ApiResponse.success("User disabled successfully"));
+    @PatchMapping("/{userID}/status")
+    public ResponseEntity<ApiResponse<String>> updateUserStatus(
+            @PathVariable String userID,
+            @Valid @RequestBody UpdateUserStatusRequest request) {
+
+        userService.updateUserStatus(userID, request.getEnabled());
+
+        String message = Boolean.TRUE.equals(request.getEnabled())
+                ? "User enabled successfully"
+                : "User disabled successfully";
+
+        return ResponseEntity.ok(ApiResponse.success(null, message));
     }
+
+//    @DeleteMapping("/{userID}")
+//    public ResponseEntity<ApiResponse<String>> disableUser(@PathVariable String userID) {
+//        userService.disableUser(userID);
+//        return ResponseEntity.ok(ApiResponse.success("User disabled successfully"));
+//    }
 }

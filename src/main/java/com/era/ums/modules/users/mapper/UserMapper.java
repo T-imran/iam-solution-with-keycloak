@@ -2,11 +2,13 @@ package com.era.ums.modules.users.mapper;
 
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
 import com.era.ums.modules.users.dto.CreateUserRequest;
+import com.era.ums.modules.users.dto.UserBruteForceStatus;
 import com.era.ums.modules.users.dto.UserResponse;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 @Component
 public class UserMapper {
@@ -16,13 +18,14 @@ public class UserMapper {
                 .id(user.getId())
                 .username(user.getUsername())
                 .email(user.getEmail())
+                .emailVerified(user.getEmailVerified())
                 .firstName(user.getFirstName())
                 .lastName(user.getLastName())
                 .mobileNumber(readMobileNumber(user))
                 .isActive(user.getEnabled())
                 .forceChangePassword(hasUpdatePasswordRequiredAction(user))
                 .createdAt(toInstant(user.getCreatedTimestamp()))
-                .updatedAt(null)
+                .bruteForceStatus(mapBruteForceStatus(user.getBruteForceStatus()))
                 .build();
     }
 
@@ -48,6 +51,16 @@ public class UserMapper {
         return user.getRequiredActions() != null && user.getRequiredActions().contains("UPDATE_PASSWORD");
     }
 
+    private UserBruteForceStatus mapBruteForceStatus(Map<String, Object> raw) {
+        if (raw == null) return null;
+        return UserBruteForceStatus.builder()
+                .numFailures(raw.get("numFailures") instanceof Number n ? n.intValue() : null)
+                .disabled(raw.get("disabled") instanceof Boolean b ? b : null)
+                .lastIPFailure(raw.get("lastIPFailure") instanceof String s ? s : null)
+                .lastFailure(raw.get("lastFailure") instanceof Number n ? n.longValue() : null)
+                .build();
+    }
+
     public UserResponse toResponseFromRequest(CreateUserRequest request, String keycloakId) {
         return UserResponse.builder()
                 .id(keycloakId)
@@ -57,6 +70,8 @@ public class UserMapper {
                 .lastName(request.getLastName())
                 .mobileNumber(request.getMobileNumber())
                 .isActive(true)
+                .forceChangePassword(true)
+                .createdAt(Instant.now())
                 .build();
     }
 

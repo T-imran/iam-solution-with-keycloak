@@ -2,6 +2,9 @@ package com.era.ums.modules.users.service;
 
 import com.era.ums.infrastructure.keycloak.KeycloakSyncService;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
+import com.era.ums.modules.notification.dto.NotificationMessage;
+import com.era.ums.modules.notification.service.NotificationFactory;
+import com.era.ums.modules.notification.service.NotificationService;
 import com.era.ums.modules.users.dto.CreateUserRequest;
 import com.era.ums.modules.users.dto.UpdateUserRequest;
 import com.era.ums.modules.users.dto.UserResponse;
@@ -10,6 +13,7 @@ import com.era.ums.shared.auth.CurrentUser;
 import com.era.ums.shared.exception.DuplicateResourceException;
 import com.era.ums.shared.exception.ResourceNotFoundException;
 import com.era.ums.shared.response.PagedResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,16 +21,24 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class UserService {
 
     private final KeycloakSyncService keycloakSyncService;
     private final UserMapper userMapper;
+    private final NotificationService notificationService;
+    private final NotificationFactory notificationFactory;
 
-    public UserService(KeycloakSyncService keycloakSyncService, UserMapper userMapper) {
+    @Value("${app.use-fixed-suggested-password:false}")
+    private boolean useFixedSuggestedPassword;
+
+    public UserService(KeycloakSyncService keycloakSyncService, UserMapper userMapper, NotificationService notificationService, NotificationFactory notificationFactory) {
         this.keycloakSyncService = keycloakSyncService;
         this.userMapper = userMapper;
+        this.notificationService = notificationService;
+        this.notificationFactory = notificationFactory;
     }
 
     @Transactional
@@ -38,7 +50,19 @@ public class UserService {
 //            // and return a response indicating the request is under review.
 //            throw new UnsupportedOperationException("User creation approval flow is not implemented yet");
 //        } else {
+
+            // set the password (temporary for first login) to a generated value that meets common password policies.
+            String temporaryPassword = generateSuggestedPassword();
+            request.setPassword(temporaryPassword);
+
             String keycloakId = keycloakSyncService.createUser(request);
+
+            // send email to the user with the temporary password and instructions to change it on first login
+            NotificationMessage message =
+                    notificationFactory.temporaryPassword(request.getEmail(), temporaryPassword);
+
+            notificationService.sendEmail(message);
+
             return userMapper.toResponseFromRequest(request, keycloakId);
 //        }
 
@@ -56,6 +80,7 @@ public class UserService {
         List<UserResponse> content = keycloakSyncService
                 .listUsers(search, username, email, page, size)
                 .stream()
+                .map(this::withBruteForceStatus)
                 .map(userMapper::toResponse)
                 .toList();
 
@@ -80,11 +105,16 @@ public class UserService {
 
     // API may pass this as `id`, but it is treated as Keycloak user id.
     public UserResponse getSingleUser(String keycloakId) {
-        return userMapper.toResponse(keycloakSyncService.getUser(keycloakId));
+        return userMapper.toResponse(withBruteForceStatus(keycloakSyncService.getUser(keycloakId)));
     }
 
     // TODO: replace with password-policy-aware generation when that module exists
     public String generateSuggestedPassword() {
+
+//        if (useFixedSuggestedPassword) {
+//            return "123456";
+//        }
+
         // Generates a password that satisfies common policy requirements:
         // uppercase, lowercase, digit, special char, minimum 12 length
         // Policy-aware generation comes later when password policy module exists
@@ -143,20 +173,33 @@ public class UserService {
         }
 
         keycloakSyncService.updateUser(keycloakId, request);
-        return userMapper.toResponse(keycloakSyncService.getUser(keycloakId));
+        return userMapper.toResponse(withBruteForceStatus(keycloakSyncService.getUser(keycloakId)));
     }
 
     // API may pass this as `id`, but it is treated as Keycloak user id.
     // Option B in Keycloak-only mode = disable in Keycloak.
+//    @Transactional
+//    public void disableUser(String keycloakId) {
+//        KeycloakUserRepresentation user = keycloakSyncService.getUser(keycloakId);
+//
+//        if (Boolean.FALSE.equals(user.getEnabled())) {
+//            throw new IllegalStateException("User is already inactive: " + user.getUsername());
+//        }
+//
+//        keycloakSyncService.disableUser(keycloakId);
+//    }
+
     @Transactional
-    public void disableUser(String keycloakId) {
+    public void updateUserStatus(String keycloakId, boolean enabled) {
         KeycloakUserRepresentation user = keycloakSyncService.getUser(keycloakId);
 
-        if (Boolean.FALSE.equals(user.getEnabled())) {
-            throw new IllegalStateException("User is already inactive: " + user.getUsername());
+        if (enabled && Boolean.FALSE.equals(user.getEnabled())) {
+            keycloakSyncService.updateUserStatus(keycloakId, true);
+        } else if (!enabled && Boolean.TRUE.equals(user.getEnabled())) {
+            keycloakSyncService.updateUserStatus(keycloakId, false);
+        } else {
+            throw new IllegalStateException("User is already " + (enabled ? "active" : "inactive") + ": " + user.getUsername());
         }
-
-        keycloakSyncService.disableUser(keycloakId);
     }
 
     public CurrentUser resolveCurrentUserByKeycloakId(String keycloakId) {
@@ -223,6 +266,16 @@ public class UserService {
         }
 
         return value.toString();
+    }
+
+    private KeycloakUserRepresentation withBruteForceStatus(KeycloakUserRepresentation user) {
+        try {
+            Map<String, Object> status = keycloakSyncService.getUserBruteForceStatus(user.getId());
+            user.setBruteForceStatus(status);
+        } catch (Exception ignored) {
+            // brute force API unavailable — return user without it
+        }
+        return user;
     }
 
     private boolean hasAnyPatchField(UpdateUserRequest request) {
