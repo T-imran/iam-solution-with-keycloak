@@ -74,14 +74,14 @@ services:
 
       # Server Configurations
       SERVER_PORT: 8089
-      CORS_ALLOWED_ORIGINS: http://10.11.204.29:4200 # Replace with your client origin if different
+      CORS_ALLOWED_ORIGINS: http://10.11.204.29:8181 # Replace with your client origin if different
 
       # Mail Configuration
-      MAIL_HOST: smtp.gmail.com # Replace with your actual SMTP host
+      MAIL_HOST: smtp.office365.com # Replace with your actual SMTP host
       MAIL_PORT: 587
-      MAIL_USERNAME: your-email@example.com
-      MAIL_PASSWORD: your-email-password
-      MAIL_FROM: no-reply@example.com
+      MAIL_USERNAME: era_test@erainfotechbd.com
+      MAIL_PASSWORD: Adm!n@106607
+      MAIL_FROM: era_test@erainfotechbd.com
 
       # OTP Configurations
       OTP_EXPIRY_MINUTES: 5
