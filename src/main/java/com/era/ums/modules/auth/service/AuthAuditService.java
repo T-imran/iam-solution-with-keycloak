@@ -1,5 +1,6 @@
 package com.era.ums.modules.auth.service;
 
+import com.era.ums.modules.auth.repository.AuthAuditLogRepository;
 import com.era.ums.shared.enums.AuthEventType;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -13,10 +14,14 @@ import java.util.Base64;
 public class AuthAuditService {
 
     private final AuthAuditLogWriter writer;
+    private final AuthAuditLogRepository repository;
     private final HttpServletRequest request;
 
-    public AuthAuditService(AuthAuditLogWriter writer, HttpServletRequest request) {
+    public AuthAuditService(AuthAuditLogWriter writer,
+                            AuthAuditLogRepository repository,
+                            HttpServletRequest request) {
         this.writer = writer;
+        this.repository = repository;
         this.request = request;
     }
 
@@ -37,10 +42,24 @@ public class AuthAuditService {
                     clientId,
                     resolveClientIp(),
                     truncate(request.getHeader("User-Agent"), 500),
-                    failureReason);
+                    failureReason,
+                    truncate(request.getHeader("X-Device-ID"), 255));
         } catch (Exception ex) {
             log.error("Auth audit record failed [event={}]: {}", eventType, ex.getMessage());
         }
+    }
+
+    public String getCurrentDeviceId() {
+        return truncate(request.getHeader("X-Device-ID"), 255);
+    }
+
+    public String getClientIp() {
+        return resolveClientIp();
+    }
+
+    public boolean hasSeenDevice(String keycloakUserId, String deviceId) {
+        return repository.existsByKeycloakUserIdAndEventTypeAndDeviceId(
+                keycloakUserId, AuthEventType.LOGIN_SUCCESS, deviceId);
     }
 
     /**
@@ -48,6 +67,10 @@ public class AuthAuditService {
      * Safe to call with access tokens or refresh tokens.
      */
     public String extractSubFromJwt(String jwtToken) {
+        return extractClaimFromJwt(jwtToken, "sub");
+    }
+
+    public String extractClaimFromJwt(String jwtToken, String claim) {
         if (jwtToken == null || jwtToken.isBlank()) return null;
         try {
             String[] parts = jwtToken.split("\\.");
@@ -56,9 +79,9 @@ public class AuthAuditService {
             int mod = payload.length() % 4;
             if (mod != 0) payload += "=".repeat(4 - mod);
             String json = new String(Base64.getUrlDecoder().decode(payload), StandardCharsets.UTF_8);
-            return extractJsonStringValue(json, "sub");
+            return extractJsonStringValue(json, claim);
         } catch (Exception ex) {
-            log.debug("Could not extract sub from JWT: {}", ex.getMessage());
+            log.debug("Could not extract '{}' from JWT: {}", claim, ex.getMessage());
             return null;
         }
     }

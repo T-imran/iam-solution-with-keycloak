@@ -52,6 +52,9 @@ public class AuthAuditLog {
     @Column(name = "failure_reason", length = 100)
     private String failureReason;
 
+    @Column(name = "device_id", length = 255)
+    private String deviceId;
+
     @Column(name = "event_time", nullable = false, updatable = false)
     private Instant eventTime;
 

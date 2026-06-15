@@ -14,6 +14,8 @@ import com.era.ums.modules.auth.dto.ResetPasswordRequest;
 import com.era.ums.modules.auth.dto.TokenResponse;
 import com.era.ums.modules.auth.dto.VerifyForgotPasswordOtpRequest;
 import com.era.ums.modules.auth.dto.VerifyForgotPasswordOtpResponse;
+import com.era.ums.modules.notification.service.NotificationFactory;
+import com.era.ums.modules.notification.service.NotificationService;
 import com.era.ums.modules.otp.service.OtpService;
 import com.era.ums.shared.enums.AuthEventType;
 import com.era.ums.shared.exception.AccessDeniedException;
@@ -21,8 +23,10 @@ import com.era.ums.shared.exception.AccountTemporarilyLockedException;
 import com.era.ums.shared.exception.InvalidCredentialsException;
 import com.era.ums.shared.exception.TemporaryPasswordRequiredException;
 import com.era.ums.shared.exception.UserDisabledException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+@Slf4j
 @Service
 public class AuthService {
 
@@ -32,6 +36,8 @@ public class AuthService {
     private final UserLoginValidationService userLoginValidationService;
     private final OtpService otpService;
     private final AuthAuditService authAuditService;
+    private final NotificationService notificationService;
+    private final NotificationFactory notificationFactory;
 
     public AuthService(
             KeycloakAuthClient keycloakAuthClient,
@@ -39,13 +45,17 @@ public class AuthService {
             TokenResourceAccessService tokenResourceAccessService,
             UserLoginValidationService userLoginValidationService,
             OtpService otpService,
-            AuthAuditService authAuditService) {
+            AuthAuditService authAuditService,
+            NotificationService notificationService,
+            NotificationFactory notificationFactory) {
         this.keycloakAuthClient = keycloakAuthClient;
         this.keycloakAdminClient = keycloakAdminClient;
         this.tokenResourceAccessService = tokenResourceAccessService;
         this.userLoginValidationService = userLoginValidationService;
         this.otpService = otpService;
         this.authAuditService = authAuditService;
+        this.notificationService = notificationService;
+        this.notificationFactory = notificationFactory;
     }
 
     public LoginResponse login(LoginRequest request) {
@@ -57,11 +67,25 @@ public class AuthService {
                         "User does not have access to the requested client: " + request.getClientId());
             }
 
-            authAuditService.record(
-                    AuthEventType.LOGIN_SUCCESS,
-                    request.getUsername(),
-                    authAuditService.extractSubFromJwt(tokenResponse.getAccessToken()),
-                    request.getClientId());
+            String keycloakUserId = authAuditService.extractSubFromJwt(tokenResponse.getAccessToken());
+
+            // Device check BEFORE writing the audit log so this login is not yet in history
+            String deviceId = authAuditService.getCurrentDeviceId();
+            boolean isNewDevice = deviceId != null && !authAuditService.hasSeenDevice(keycloakUserId, deviceId);
+
+            authAuditService.record(AuthEventType.LOGIN_SUCCESS, request.getUsername(), keycloakUserId, request.getClientId());
+
+            if (isNewDevice) {
+                try {
+                    String email = authAuditService.extractClaimFromJwt(tokenResponse.getAccessToken(), "email");
+                    if (email != null) {
+                        notificationService.sendEmail(
+                                notificationFactory.newDeviceLogin(email, authAuditService.getClientIp(), deviceId));
+                    }
+                } catch (Exception ex) {
+                    log.warn("New device notification failed for user {}: {}", request.getUsername(), ex.getMessage());
+                }
+            }
 
             return LoginResponse.builder()
                     .requiresPasswordReset(false)

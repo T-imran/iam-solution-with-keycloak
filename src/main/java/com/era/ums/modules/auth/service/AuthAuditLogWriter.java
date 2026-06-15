@@ -26,7 +26,8 @@ public class AuthAuditLogWriter {
                       String clientId,
                       String ipAddress,
                       String userAgent,
-                      String failureReason) {
+                      String failureReason,
+                      String deviceId) {
         try {
             repository.save(AuthAuditLog.builder()
                     .eventType(eventType)
@@ -36,6 +37,7 @@ public class AuthAuditLogWriter {
                     .ipAddress(ipAddress)
                     .userAgent(userAgent)
                     .failureReason(failureReason)
+                    .deviceId(deviceId)
                     .build());
         } catch (Exception ex) {
             log.error("Failed to persist auth audit log [event={} username={}]: {}",
