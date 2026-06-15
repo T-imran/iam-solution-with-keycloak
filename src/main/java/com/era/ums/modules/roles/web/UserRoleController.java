@@ -3,6 +3,7 @@ package com.era.ums.modules.roles.web;
 import com.era.ums.modules.roles.dto.AssignUserRoleRequest;
 import com.era.ums.modules.roles.dto.UserRoleResponse;
 import com.era.ums.modules.roles.service.UserRoleService;
+import com.era.ums.modules.roles.swagger.UserRoleControllerDocs;
 import com.era.ums.shared.response.ApiResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -10,18 +11,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/**
- * Handles direct user ↔ role bundle assignments.
- *
- * Path is user-centric (/api/users/{keycloakId}/roles) for REST clarity.
- * Controller lives in the roles package for module boundary clarity.
- *
- * Group-inherited roles are READ-ONLY here — they surface in GET for visibility
- * but can only be managed through the group endpoints.
- */
 @RestController
 @RequestMapping("/api/v1/users")
-public class UserRoleController {
+public class UserRoleController implements UserRoleControllerDocs {
 
     private final UserRoleService userRoleService;
 

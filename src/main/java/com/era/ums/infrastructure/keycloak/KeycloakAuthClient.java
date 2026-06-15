@@ -67,12 +67,48 @@ public class KeycloakAuthClient {
         }
     }
 
-    public boolean isTemporaryPasswordChallenge(String username, String password) {
+    /**
+     * Verifies the user's current password by doing a direct password grant against
+     * Keycloak's token endpoint. The issued token is discarded — we only care whether
+     * the credentials are accepted. This is intentionally separate from the AuthService
+     * login flow (no temporary-password / OTP / disabled-account diagnostics): it is a
+     * pure credential check used before a self-service password change.
+     */
+    public void verifyCurrentPassword(String username, String currentPassword) {
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("grant_type", "password");
+        form.add("client_id", keycloakProperties.getAdmin().getClientId());
+        form.add("client_secret", keycloakProperties.getAdmin().getClientSecret());
+        form.add("scope", keycloakProperties.getScope());
+        form.add("username", username);
+        form.add("password", currentPassword);
+
+        try {
+            restClient.post()
+                    .uri(KeycloakEndpoints.tokenUrl(keycloakProperties))
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .body(form)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.BadRequest | HttpClientErrorException.Unauthorized ex) {
+            // invalid_grant => the supplied current password does not match.
+            throw new InvalidCredentialsException("Current password is incorrect", ex);
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to verify current password in Keycloak", ex);
+        }
+    }
+
+    public boolean verifyTemporaryPassword(String username, String password) {
         try {
             login(username, password);
-            return false;
-        } catch (TemporaryPasswordRequiredException ex) {
+            // Login fully succeeded — password is valid (temp flag was already cleared)
             return true;
+        } catch (TemporaryPasswordRequiredException ex) {
+            // "Account is not fully set up" — password is correct and still temporary
+            return true;
+        } catch (InvalidCredentialsException ex) {
+            // Wrong password
+            return false;
         }
     }
 

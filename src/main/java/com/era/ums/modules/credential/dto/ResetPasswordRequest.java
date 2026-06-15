@@ -13,5 +13,8 @@ public class ResetPasswordRequest {
     @Size(min = 8, message = "Password must be at least 8 characters")
     private String password;
 
+    @NotBlank(message = "Confirm password must not be blank")
+    private String confirmPassword;
+
     private boolean temporary = false;
 }

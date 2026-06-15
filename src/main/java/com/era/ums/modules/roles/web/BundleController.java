@@ -5,6 +5,7 @@ import com.era.ums.modules.roles.dto.CreateRoleBundleRequest;
 import com.era.ums.modules.roles.dto.PermissionResponse;
 import com.era.ums.modules.roles.dto.RoleBundleResponse;
 import com.era.ums.modules.roles.service.BundleService;
+import com.era.ums.modules.roles.swagger.BundleControllerDocs;
 import com.era.ums.shared.response.ApiResponse;
 import com.era.ums.shared.response.PagedResponse;
 import jakarta.validation.Valid;
@@ -16,7 +17,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/roles")
-public class BundleController {
+public class BundleController implements BundleControllerDocs {
 
     private final BundleService bundleService;
 

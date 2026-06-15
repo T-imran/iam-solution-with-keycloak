@@ -260,4 +260,8 @@ public class KeycloakSyncService {
     public List<KeycloakGroupRepresentation> getUserGroups(String keycloakId) {
         return keycloakAdminClient.getUserGroups(keycloakId);
     }
+
+    public List<java.util.Map<String, Object>> listUserCredentials(String keycloakId) {
+        return keycloakAdminClient.listUserCredentials(keycloakId);
+    }
 }

@@ -3,6 +3,7 @@ package com.era.ums.modules.sessions.service;
 import com.era.ums.infrastructure.keycloak.KeycloakSyncService;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakSessionRepresentation;
 import com.era.ums.modules.sessions.dto.SessionResponse;
+import com.era.ums.shared.exception.AccessDeniedException;
 import com.era.ums.shared.response.PagedResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -133,6 +134,23 @@ public class SessionService {
      * Keycloak invalidates the token — user must re-authenticate.
      */
     public void terminateSession(String sessionId) {
+        keycloakSyncService.terminateSession(sessionId);
+    }
+
+    /**
+     * Terminates a session only if it belongs to the requesting user.
+     * Fetches the user's own sessions first and verifies ownership before
+     * delegating to Keycloak — prevents a user from terminating someone else's session.
+     */
+    public void terminateOwnSession(String userId, String sessionId) {
+        boolean owned = keycloakSyncService.listUserSessions(userId)
+                .stream()
+                .anyMatch(s -> sessionId.equals(s.getId()));
+
+        if (!owned) {
+            throw new AccessDeniedException("Session not found or does not belong to the current user");
+        }
+
         keycloakSyncService.terminateSession(sessionId);
     }
 

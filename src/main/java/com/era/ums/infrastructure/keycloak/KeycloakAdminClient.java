@@ -100,6 +100,9 @@ public class KeycloakAdminClient {
             }
 
             return keycloakId;
+        } catch (HttpClientErrorException.Conflict ex) {
+            throw new DuplicateResourceException(
+                    extractKeycloakErrorMessage(ex.getResponseBodyAsString()));
         } catch (RestClientException ex) {
             throw new KeycloakSyncException("Failed to create user in Keycloak", ex);
         }
@@ -278,6 +281,22 @@ public class KeycloakAdminClient {
                     .toBodilessEntity();
         } catch (RestClientException ex) {
             throw new KeycloakSyncException("Failed to disable user in Keycloak", ex);
+        }
+    }
+
+    public List<Map<String, Object>> listUserCredentials(String keycloakId) {
+        String accessToken = getAdminAccessToken();
+        String url = KeycloakEndpoints.adminUserCredentialsUrl(keycloakProperties, keycloakId);
+
+        try {
+            List<Map<String, Object>> response = restClient.get()
+                    .uri(url)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            return response != null ? response : List.of();
+        } catch (RestClientException ex) {
+            throw new KeycloakSyncException("Failed to list credentials for user: " + keycloakId, ex);
         }
     }
 
@@ -631,6 +650,18 @@ public class KeycloakAdminClient {
         } catch (RestClientException ex) {
             throw new KeycloakSyncException("Failed to list clients from Keycloak", ex);
         }
+    }
+
+    private String extractKeycloakErrorMessage(String responseBody) {
+        if (responseBody == null || responseBody.isBlank()) {
+            return "User already exists";
+        }
+        int start = responseBody.indexOf("\"errorMessage\":\"");
+        if (start == -1) return "User already exists";
+        start += 16;
+        int end = responseBody.indexOf("\"", start);
+        if (end == -1) return "User already exists";
+        return responseBody.substring(start, end);
     }
 
     private String readMobileNumber(KeycloakUserRepresentation user) {
