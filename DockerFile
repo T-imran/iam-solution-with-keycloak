@@ -1,5 +1,5 @@
 # ---------- Build Stage ----------
-FROM maven:3.9.9-eclipse-temurin-21 AS build
+FROM maven:3.9.9-eclipse-temurin-25 AS build
 WORKDIR /app
 
 # Copy only pom first (for dependency caching)
@@ -16,7 +16,7 @@ RUN mvn -q -DskipTests clean package
 
 
 # ---------- Runtime Stage ----------
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 
 ENV JAVA_OPTS=""
