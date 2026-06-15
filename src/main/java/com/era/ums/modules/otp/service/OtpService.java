@@ -7,10 +7,12 @@ import com.era.ums.modules.auth.dto.ForgotPasswordResetRequest;
 import com.era.ums.modules.auth.dto.VerifyForgotPasswordOtpRequest;
 import com.era.ums.modules.auth.dto.VerifyForgotPasswordOtpResponse;
 import com.era.ums.modules.notification.service.NotificationFactory;
+import com.era.ums.modules.auth.service.AuthAuditService;
 import com.era.ums.modules.notification.service.NotificationService;
 import com.era.ums.modules.otp.config.OtpProperties;
 import com.era.ums.modules.otp.domain.OtpRequest;
 import com.era.ums.modules.otp.repository.OtpRequestRepository;
+import com.era.ums.shared.enums.AuthEventType;
 import com.era.ums.shared.enums.OtpRequestMethod;
 import com.era.ums.shared.exception.ResourceNotFoundException;
 import lombok.extern.slf4j.Slf4j;
@@ -37,18 +39,23 @@ public class OtpService {
     private final NotificationService notificationService;
     private final NotificationFactory notificationFactory;
     private final OtpProperties otpProperties;
+    private final AuthAuditService authAuditService;
 
     public OtpService(
             KeycloakSyncService keycloakSyncService,
             OtpRequestRepository otpRequestRepository,
             NotificationService notificationService,
             NotificationFactory notificationFactory,
-            OtpProperties otpProperties) {
+            OtpProperties otpProperties,
+            AuthAuditService authAuditService) {
+
         this.keycloakSyncService = keycloakSyncService;
         this.otpRequestRepository = otpRequestRepository;
         this.notificationService = notificationService;
         this.notificationFactory = notificationFactory;
         this.otpProperties = otpProperties;
+        this.authAuditService = authAuditService;
+
     }
 
     @Transactional
@@ -64,6 +71,12 @@ public class OtpService {
         KeycloakUserRepresentation user = optionalUser.get();
 
         if (user.getRequiredActions() != null && user.getRequiredActions().contains("UPDATE_PASSWORD")) {
+            authAuditService.record(
+                    AuthEventType.FORGOT_PASSWORD_BLOCKED,
+                    user.getUsername(),
+                    user.getId(),
+                    null,
+                    "TEMPORARY_PASSWORD_ACTIVE");
             throw new IllegalArgumentException(
                     "Your account has a temporary password. Please login with your temporary password and reset it from the login screen.");
         }
@@ -83,6 +96,13 @@ public class OtpService {
                 .build();
 
         otpRequestRepository.save(otpRequest);
+
+        authAuditService.record(
+                AuthEventType.FORGOT_PASSWORD_OTP_REQUESTED,
+                user.getUsername(),
+                user.getId(),
+                null);
+
         sendOtpNotification(request.getRequestMethod(), identifier, otp);
     }
 
@@ -99,11 +119,23 @@ public class OtpService {
         if (otpRequest.getAttemptCount() > otpRequest.getMaxAttempts()) {
             otpRequest.setUsedAt(Instant.now());
             otpRequestRepository.save(otpRequest);
+            authAuditService.record(
+                    AuthEventType.FORGOT_PASSWORD_OTP_FAILED,
+                    otpRequest.getUsername(),
+                    otpRequest.getKeycloakUserId(),
+                    null,
+                    "ATTEMPT_LIMIT_EXCEEDED");
             throw new IllegalArgumentException("OTP attempt limit exceeded");
         }
 
         if (!otpRequest.getOtpHash().equals(hashOtp(request.getOtp()))) {
             otpRequestRepository.save(otpRequest);
+            authAuditService.record(
+                    AuthEventType.FORGOT_PASSWORD_OTP_FAILED,
+                    otpRequest.getUsername(),
+                    otpRequest.getKeycloakUserId(),
+                    null,
+                    "WRONG_OTP");
             throw new IllegalArgumentException("Invalid OTP");
         }
 
@@ -111,6 +143,12 @@ public class OtpService {
         otpRequest.setVerifiedAt(Instant.now());
         otpRequest.setVerificationToken(verificationToken);
         otpRequestRepository.save(otpRequest);
+
+        authAuditService.record(
+                AuthEventType.FORGOT_PASSWORD_OTP_VERIFIED,
+                otpRequest.getUsername(),
+                otpRequest.getKeycloakUserId(),
+                null);
 
         return VerifyForgotPasswordOtpResponse.builder()
                 .verificationToken(verificationToken)
@@ -135,6 +173,12 @@ public class OtpService {
 
         otpRequest.setUsedAt(Instant.now());
         otpRequestRepository.save(otpRequest);
+
+        authAuditService.record(
+                AuthEventType.FORGOT_PASSWORD_RESET,
+                otpRequest.getUsername(),
+                otpRequest.getKeycloakUserId(),
+                null);
     }
 
     private void invalidateExistingOtps(String keycloakUserId, OtpRequestMethod requestMethod) {
