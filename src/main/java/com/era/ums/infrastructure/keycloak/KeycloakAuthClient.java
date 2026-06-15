@@ -98,12 +98,17 @@ public class KeycloakAuthClient {
         }
     }
 
-    public boolean isTemporaryPasswordChallenge(String username, String password) {
+    public boolean verifyTemporaryPassword(String username, String password) {
         try {
             login(username, password);
-            return false;
-        } catch (TemporaryPasswordRequiredException ex) {
+            // Login fully succeeded — password is valid (temp flag was already cleared)
             return true;
+        } catch (TemporaryPasswordRequiredException ex) {
+            // "Account is not fully set up" — password is correct and still temporary
+            return true;
+        } catch (InvalidCredentialsException ex) {
+            // Wrong password
+            return false;
         }
     }
 

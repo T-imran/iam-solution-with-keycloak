@@ -77,6 +77,21 @@ public class SessionController implements SessionControllerDocs {
     }
 
     /**
+     * Current user terminates one of their own sessions by session ID.
+     * Ownership is verified server-side — a user cannot terminate another user's session.
+     */
+    @DeleteMapping("/own/{sessionId}")
+    public ResponseEntity<ApiResponse<String>> terminateOwnSession(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String sessionId) {
+
+        String userId = jwt.getSubject();
+        sessionService.terminateOwnSession(userId, sessionId);
+        return ResponseEntity.ok(
+                ApiResponse.success(null, "Session terminated successfully"));
+    }
+
+    /**
      * Terminate a single session by session ID.
      * User must re-authenticate after termination.
      *

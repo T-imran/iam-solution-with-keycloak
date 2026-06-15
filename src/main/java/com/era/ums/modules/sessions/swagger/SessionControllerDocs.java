@@ -174,7 +174,44 @@ public interface SessionControllerDocs {
             @Parameter(description = "Roster records segment sizing limit boundary configuration", example = "20") @RequestParam(defaultValue = "20") int size);
 
     // -------------------------------------------------------------------------
-    // API 4 — DELETE /api/v1/sessions/{sessionId}
+    // API 4 — DELETE /api/v1/sessions/own/{sessionId}
+    // -------------------------------------------------------------------------
+    @Operation(
+            summary = "Terminate one of the current user's own sessions",
+            description = """
+                    Allows the authenticated user to revoke a specific session from their own account — for example, to log out a device they no longer use or a session they don't recognize.
+
+                    The user ID is read from the JWT, not from the request. The server verifies that the session ID belongs to the caller before terminating it.
+
+                    **Note:** If the session ID does not exist in the caller's active sessions (either it belongs to another user or has already expired), a `403` is returned. This prevents users from probing or terminating other users' sessions.
+                    """
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "200",
+                    description = "Session terminated successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(value = """
+                                    {
+                                      "success": true,
+                                      "message": "Session terminated successfully",
+                                      "data": null,
+                                      "timestamp": "2026-06-10T10:14:00.000Z"
+                                    }
+                                    """)
+                    )
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Caller is not authenticated"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Session not found or does not belong to the current user")
+    })
+    ResponseEntity<ApiResponse<String>> terminateOwnSession(
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
+            @Parameter(description = "Session ID to terminate", example = "8f349a7c-11b4-9ef8-aa11-8fa25cc2df99", required = true)
+            @PathVariable String sessionId);
+
+    // -------------------------------------------------------------------------
+    // API 5 — DELETE /api/v1/sessions/{sessionId}
     // -------------------------------------------------------------------------
     @Operation(
             summary = "Terminate a specific unique session",

@@ -96,7 +96,7 @@ public class AuthService {
             throw new IllegalArgumentException("User password is not marked as temporary");
         }
 
-        if (!keycloakAuthClient.isTemporaryPasswordChallenge(request.getUsername(), request.getTemporaryPassword())) {
+        if (!keycloakAuthClient.verifyTemporaryPassword(request.getUsername(), request.getTemporaryPassword())) {
             throw new IllegalArgumentException("Temporary password is invalid");
         }
 
