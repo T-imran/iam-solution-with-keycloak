@@ -29,7 +29,9 @@ public class ChangePasswordController implements ChangePasswordControllerDocs {
             @Valid @RequestBody ChangePasswordRequest request) {
         String keycloakId = jwt.getSubject();
         String username = jwt.getClaimAsString("preferred_username");
-        changePasswordService.changePassword(keycloakId, username, request);
+        // The current session id (so it can be kept alive while other sessions are terminated).
+        String currentSessionId = jwt.getClaimAsString("sid");
+        changePasswordService.changePassword(keycloakId, username, currentSessionId, request);
         return ResponseEntity.ok(ApiResponse.success("Password changed successfully"));
     }
 }
