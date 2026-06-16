@@ -100,6 +100,9 @@ public class KeycloakAdminClient {
             }
 
             return keycloakId;
+        } catch (HttpClientErrorException.Conflict ex) {
+            throw new DuplicateResourceException(
+                    extractKeycloakErrorMessage(ex.getResponseBodyAsString()));
         } catch (RestClientException ex) {
             throw new KeycloakSyncException("Failed to create user in Keycloak", ex);
         }
@@ -647,6 +650,18 @@ public class KeycloakAdminClient {
         } catch (RestClientException ex) {
             throw new KeycloakSyncException("Failed to list clients from Keycloak", ex);
         }
+    }
+
+    private String extractKeycloakErrorMessage(String responseBody) {
+        if (responseBody == null || responseBody.isBlank()) {
+            return "User already exists";
+        }
+        int start = responseBody.indexOf("\"errorMessage\":\"");
+        if (start == -1) return "User already exists";
+        start += 16;
+        int end = responseBody.indexOf("\"", start);
+        if (end == -1) return "User already exists";
+        return responseBody.substring(start, end);
     }
 
     private String readMobileNumber(KeycloakUserRepresentation user) {

@@ -13,8 +13,11 @@ import com.era.ums.modules.auth.dto.VerifyForgotPasswordOtpRequest;
 import com.era.ums.modules.auth.dto.VerifyForgotPasswordOtpResponse;
 import com.era.ums.shared.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -43,7 +46,19 @@ public interface AuthControllerDocs {
                     - `clientId` must match a configured Keycloak client (e.g. `ums-admin`).
                     - Repeated failed attempts will lock the account temporarily. See the brute force lockout error below.
                     - The `accessToken` is a short-lived JWT (typically 5–15 minutes). Use the refresh token to get a new one.
-                    """
+                    - `X-Device-ID` is optional. When provided, UMS tracks whether this device has logged in before.
+                      If it is a new device, the user receives a notification. Generate a UUID on the client side and persist it
+                      in local storage so the same value is sent on every login from that device.
+                    """,
+            parameters = {
+                    @Parameter(
+                            name = "X-Device-ID",
+                            in = ParameterIn.HEADER,
+                            required = false,
+                            description = "Client-generated UUID that identifies the device. Persist in local storage and send on every login.",
+                            schema = @Schema(type = "string", format = "uuid", example = "550e8400-e29b-41d4-a716-446655440000")
+                    )
+            }
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(

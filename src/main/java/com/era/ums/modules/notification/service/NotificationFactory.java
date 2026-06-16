@@ -54,9 +54,28 @@ public class NotificationFactory {
                 .subject("Password Reset OTP")
                 .body("""
                         Your password reset OTP is: %s
-                        
+
                         This OTP will expire in 5 minutes.
                         """.formatted(otp))
+                .build();
+    }
+
+    public NotificationMessage newDeviceLogin(String email, String ipAddress, String deviceId) {
+        return NotificationMessage.builder()
+                .type(NotificationType.NEW_DEVICE_LOGIN)
+                .destination(email)
+                .subject("New device login detected")
+                .body("""
+                        A login was detected from a new device on your account.
+
+                        IP Address : %s
+                        Device ID  : %s
+
+                        If this was you, no action is needed.
+                        If you don't recognize this activity, please change your password immediately.
+                        """.formatted(
+                        ipAddress != null ? ipAddress : "unknown",
+                        deviceId))
                 .build();
     }
 }
