@@ -3,6 +3,7 @@ package com.era.ums.modules.auth.web;
 import com.era.ums.modules.auth.dto.CurrentUserResponse;
 import com.era.ums.modules.auth.dto.ForgotPasswordRequest;
 import com.era.ums.modules.auth.dto.ForgotPasswordResetRequest;
+import com.era.ums.modules.auth.dto.ResendOtpRequest;
 import com.era.ums.modules.auth.dto.LoginRequest;
 import com.era.ums.modules.auth.dto.LoginResponse;
 import com.era.ums.modules.auth.dto.LogoutRequest;
@@ -58,6 +59,15 @@ public class AuthController implements AuthControllerDocs {
         return ResponseEntity.ok(ApiResponse.success(
                 "OTP request accepted",
                 "If the user exists, an OTP has been sent."));
+    }
+
+    @PostMapping("/forgot-password/resend-otp")
+    public ResponseEntity<ApiResponse<String>> resendForgotPasswordOtp(
+            @Valid @RequestBody ResendOtpRequest request) {
+        authService.resendForgotPasswordOtp(request);
+        return ResponseEntity.ok(ApiResponse.success(
+                "OTP resend accepted",
+                "If the user exists, a new OTP has been sent."));
     }
 
     @PostMapping("/forgot-password/verify-otp")

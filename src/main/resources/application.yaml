@@ -77,6 +77,8 @@ otp:
   max-attempts: ${OTP_MAX_ATTEMPTS:5}
   reset-window-minutes: ${OTP_RESET_WINDOW_MINUTES:10}
   length: ${OTP_LENGTH:6}
+  resend-cooldown-seconds: ${OTP_RESEND_COOLDOWN_SECONDS:60}
+  max-resends-per-hour: ${OTP_MAX_RESENDS_PER_HOUR:5}
 
 springdoc:
   api-docs:

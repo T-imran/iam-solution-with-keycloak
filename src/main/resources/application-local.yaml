@@ -69,3 +69,6 @@ otp:
   max-attempts: 5
   reset-window-minutes: 10
   length: 6
+  resend-cooldown-seconds: 60
+  max-resends-per-hour: 5
+

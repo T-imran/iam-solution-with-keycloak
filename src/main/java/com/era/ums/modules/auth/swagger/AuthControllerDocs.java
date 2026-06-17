@@ -3,6 +3,7 @@ package com.era.ums.modules.auth.swagger;
 import com.era.ums.modules.auth.dto.CurrentUserResponse;
 import com.era.ums.modules.auth.dto.ForgotPasswordRequest;
 import com.era.ums.modules.auth.dto.ForgotPasswordResetRequest;
+import com.era.ums.modules.auth.dto.ResendOtpRequest;
 import com.era.ums.modules.auth.dto.LoginRequest;
 import com.era.ums.modules.auth.dto.LoginResponse;
 import com.era.ums.modules.auth.dto.LogoutRequest;
@@ -181,7 +182,56 @@ public interface AuthControllerDocs {
     ResponseEntity<ApiResponse<String>> requestForgotPasswordOtp(@Valid @RequestBody ForgotPasswordRequest request);
 
     // -------------------------------------------------------------------------
-    // API 4 — POST /api/v1/auth/forgot-password/verify-otp
+    // API 4 — POST /api/v1/auth/forgot-password/resend-otp
+    // -------------------------------------------------------------------------
+    @Operation(
+            summary = "Forgot password — resend OTP",
+            description = """
+                    Cancels the current active OTP and issues a new one to the same destination.
+
+                    **When to use:**
+                    - The user did not receive the original OTP (email/SMS delayed or lost).
+                    - The original OTP expired (5-minute window) before the user entered it.
+
+                    **Cooldown:**
+                    - A new OTP can only be requested once every **60 seconds** per identifier.
+                    - If called within the cooldown window, the endpoint returns `400` with the remaining wait time.
+
+                    **Security behaviour:**
+                    - Always returns `200` for unknown users — same as the request-otp endpoint (prevents account enumeration).
+                    - Any previous active OTP for the same identifier is invalidated before the new one is issued.
+                    - Users with a temporary password are blocked from this flow (same as request-otp).
+                    """
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "200",
+                    description = "Resend accepted — if the user exists, a new OTP has been sent",
+                    content = @Content(mediaType = "application/json", examples = @ExampleObject(value = """
+                            {
+                              "success": true,
+                              "message": "If the user exists, a new OTP has been sent.",
+                              "data": "OTP resend accepted",
+                              "timestamp": "2026-06-16T10:12:00.000Z"
+                            }
+                            """))
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "400",
+                    description = "Cooldown active — too soon since the last OTP was sent",
+                    content = @Content(mediaType = "application/json", examples = @ExampleObject(value = """
+                            {
+                              "success": false,
+                              "message": "Please wait 42 second(s) before requesting a new OTP.",
+                              "timestamp": "2026-06-16T10:12:00.000Z"
+                            }
+                            """))
+            )
+    })
+    ResponseEntity<ApiResponse<String>> resendForgotPasswordOtp(@Valid @RequestBody ResendOtpRequest request);
+
+    // -------------------------------------------------------------------------
+    // API 5 — POST /api/v1/auth/forgot-password/verify-otp
     // -------------------------------------------------------------------------
     @Operation(
             summary = "Forgot password — verify OTP",
