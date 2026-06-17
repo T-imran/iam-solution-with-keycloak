@@ -4,6 +4,7 @@ import com.era.ums.infrastructure.keycloak.KeycloakSyncService;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
 import com.era.ums.modules.auth.dto.ForgotPasswordRequest;
 import com.era.ums.modules.auth.dto.ForgotPasswordResetRequest;
+import com.era.ums.modules.auth.dto.ResendOtpRequest;
 import com.era.ums.modules.auth.dto.VerifyForgotPasswordOtpRequest;
 import com.era.ums.modules.auth.dto.VerifyForgotPasswordOtpResponse;
 import com.era.ums.modules.notification.service.NotificationFactory;
@@ -99,6 +100,76 @@ public class OtpService {
 
         authAuditService.record(
                 AuthEventType.FORGOT_PASSWORD_OTP_REQUESTED,
+                user.getUsername(),
+                user.getId(),
+                null);
+
+        sendOtpNotification(request.getRequestMethod(), identifier, otp);
+    }
+
+    @Transactional
+    public void resendForgotPasswordOtp(ResendOtpRequest request) {
+        String identifier = normalizeIdentifier(request.getIdentifier(), request.getRequestMethod());
+        Optional<KeycloakUserRepresentation> optionalUser =
+                keycloakSyncService.findUserByIdentifier(identifier, request.getRequestMethod());
+
+        if (optionalUser.isEmpty()) {
+            return;
+        }
+
+        KeycloakUserRepresentation user = optionalUser.get();
+
+        if (user.getRequiredActions() != null && user.getRequiredActions().contains("UPDATE_PASSWORD")) {
+            authAuditService.record(
+                    AuthEventType.FORGOT_PASSWORD_BLOCKED,
+                    user.getUsername(),
+                    user.getId(),
+                    null,
+                    "TEMPORARY_PASSWORD_ACTIVE");
+            throw new IllegalArgumentException(
+                    "Your account has a temporary password. Please login with your temporary password and reset it from the login screen.");
+        }
+
+        // Cooldown guard — prevent resend spam
+        otpRequestRepository
+                .findTopByIdentifierAndRequestMethodOrderByCreatedAtDesc(identifier, request.getRequestMethod())
+                .ifPresent(latest -> {
+                    if (latest.getCreatedAt() != null) {
+                        long secondsSinceLast = ChronoUnit.SECONDS.between(latest.getCreatedAt(), Instant.now());
+                        long remaining = otpProperties.getResendCooldownSeconds() - secondsSinceLast;
+                        if (remaining > 0) {
+                            throw new IllegalArgumentException(
+                                    "Please wait " + remaining + " second(s) before requesting a new OTP.");
+                        }
+                    }
+                });
+
+        // Resend threshold — cap total OTPs issued per identifier per hour
+        long resendsInLastHour = otpRequestRepository.countByIdentifierAndRequestMethodAndCreatedAtAfter(
+                identifier, request.getRequestMethod(), Instant.now().minus(1, ChronoUnit.HOURS));
+        if (resendsInLastHour >= otpProperties.getMaxResendsPerHour()) {
+            throw new IllegalArgumentException(
+                    "OTP resend limit reached. Please try again after an hour.");
+        }
+
+        invalidateExistingOtps(user.getId(), request.getRequestMethod());
+
+        String otp = generateOtp();
+        Instant now = Instant.now();
+        OtpRequest otpRequest = OtpRequest.builder()
+                .keycloakUserId(user.getId())
+                .username(user.getUsername())
+                .identifier(identifier)
+                .requestMethod(request.getRequestMethod())
+                .otpHash(hashOtp(otp))
+                .expiresAt(now.plus(otpProperties.getExpiryMinutes(), ChronoUnit.MINUTES))
+                .maxAttempts(otpProperties.getMaxAttempts())
+                .build();
+
+        otpRequestRepository.save(otpRequest);
+
+        authAuditService.record(
+                AuthEventType.FORGOT_PASSWORD_OTP_RESENT,
                 user.getUsername(),
                 user.getId(),
                 null);
