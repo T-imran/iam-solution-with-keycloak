@@ -5,6 +5,7 @@ import com.era.ums.infrastructure.keycloak.KeycloakAdminClient;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
 import com.era.ums.modules.auth.dto.ForgotPasswordRequest;
 import com.era.ums.modules.auth.dto.ForgotPasswordResetRequest;
+import com.era.ums.modules.auth.dto.ResendOtpRequest;
 import com.era.ums.modules.auth.dto.LoginFailureReason;
 import com.era.ums.modules.auth.dto.LoginRequest;
 import com.era.ums.modules.auth.dto.LoginResponse;
@@ -161,6 +162,10 @@ public class AuthService {
 
     public void requestForgotPasswordOtp(ForgotPasswordRequest request) {
         otpService.requestForgotPasswordOtp(request);
+    }
+
+    public void resendForgotPasswordOtp(ResendOtpRequest request) {
+        otpService.resendForgotPasswordOtp(request);
     }
 
     public VerifyForgotPasswordOtpResponse verifyForgotPasswordOtp(VerifyForgotPasswordOtpRequest request) {
