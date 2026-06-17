@@ -1,29 +1,33 @@
 # ---------- Build Stage ----------
-FROM maven:3.9.9-eclipse-temurin-25 AS build
+FROM eclipse-temurin:25-jdk AS build
+
 WORKDIR /app
 
-# Copy only pom first (for dependency caching)
+# Install Maven
+RUN apt-get update && apt-get install -y maven
+
+# Copy pom first for caching
 COPY pom.xml .
 
 # Download dependencies
 RUN mvn -q -DskipTests dependency:go-offline
 
-# Copy source code
+# Copy source
 COPY src ./src
 
-# Build JAR
+# Build jar
 RUN mvn -q -DskipTests clean package
 
 
 # ---------- Runtime Stage ----------
 FROM eclipse-temurin:25-jre
+
 WORKDIR /app
 
 ENV JAVA_OPTS=""
 
-# Copy built jar from build stage
-COPY --from=build /app/target/*.jar /app/app.jar
+COPY --from=build /app/target/*.jar app.jar
 
 EXPOSE 8089
 
-ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar /app/app.jar"]
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]
