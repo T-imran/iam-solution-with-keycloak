@@ -15,4 +15,6 @@ public class OtpProperties {
     private int maxAttempts = 5;
     private int resetWindowMinutes = 10;
     private int length = 6;
+    private int resendCooldownSeconds = 60;
+    private int maxResendsPerHour = 5;
 }

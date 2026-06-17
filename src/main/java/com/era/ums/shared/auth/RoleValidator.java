@@ -8,29 +8,36 @@ import org.springframework.stereotype.Component;
 
 import java.util.Collection;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 @Component
 public class RoleValidator {
 
-    private static final String ROLE_SUPER_ADMIN = "ROLE_SUPER_ADMIN";
+    // Realm roles allowed to access the admin APIs. The legacy "ROLE_SUPER_ADMIN"
+    // is intentionally no longer accepted — assign SUPER_ADMIN or ADMIN instead.
+    private static final Set<String> ADMIN_ROLES = Set.of("SUPER_ADMIN", "ADMIN");
 
-    public void requireSuperAdmin() {
+    public void requireAdminAccess() {
         Jwt jwt = extractJwt();
 
         Map<String, Object> realmAccess = jwt.getClaimAsMap("realm_access");
-        if (realmAccess != null) {
-            Collection<?> roles = (Collection<?>) realmAccess.get("roles");
-            if (roles != null && roles.contains(ROLE_SUPER_ADMIN)) {
+        if (realmAccess != null && realmAccess.get("roles") instanceof Collection<?> roles) {
+            boolean allowed = roles.stream()
+                    .filter(Objects::nonNull)
+                    .map(Object::toString)
+                    .anyMatch(ADMIN_ROLES::contains);
+            if (allowed) {
                 return;
             }
         }
 
-        throw new AccessDeniedException("Access denied: SUPER_ADMIN role required");
+        throw new AccessDeniedException("Access denied: SUPER_ADMIN or ADMIN role required");
     }
 
-    public boolean isSuperAdmin() {
+    public boolean hasAdminAccess() {
         try {
-            requireSuperAdmin();
+            requireAdminAccess();
             return true;
         } catch (AccessDeniedException ex) {
             return false;

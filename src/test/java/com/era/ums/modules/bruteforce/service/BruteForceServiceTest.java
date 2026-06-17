@@ -1,11 +1,11 @@
-package com.era.ums.modules.credential.service;
+package com.era.ums.modules.bruteforce.service;
 
 import com.era.ums.infrastructure.keycloak.KeycloakSyncService;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
-import com.era.ums.modules.credential.dto.BruteForceConfigRequest;
-import com.era.ums.modules.credential.dto.BruteForceConfigResponse;
-import com.era.ums.modules.credential.dto.LockedUserResponse;
-import com.era.ums.modules.credential.dto.UserBruteForceStatusResponse;
+import com.era.ums.modules.bruteforce.dto.BruteForceConfigRequest;
+import com.era.ums.modules.bruteforce.dto.BruteForceConfigResponse;
+import com.era.ums.modules.bruteforce.dto.LockedUserResponse;
+import com.era.ums.modules.bruteforce.dto.UserBruteForceStatusResponse;
 import com.era.ums.shared.auth.RoleValidator;
 import com.era.ums.shared.exception.AccessDeniedException;
 import org.junit.jupiter.api.DisplayName;
@@ -122,7 +122,7 @@ class BruteForceServiceTest {
             assertThat(response.getBruteForceStrategy()).isEqualTo("MULTIPLE");
             assertThat(response.getMaxSecondaryAuthenticationFailures()).isEqualTo(3);
             assertThat(response.getMaxTemporaryLockouts()).isEqualTo(0);
-            verify(roleValidator).requireSuperAdmin();
+            verify(roleValidator).requireAdminAccess();
         }
 
         @Test
@@ -169,7 +169,7 @@ class BruteForceServiceTest {
         @DisplayName("should throw AccessDeniedException when not SUPER_ADMIN")
         void shouldThrowAccessDeniedWhenNotSuperAdmin() {
             doThrow(new AccessDeniedException("Access denied: SUPER_ADMIN role required"))
-                    .when(roleValidator).requireSuperAdmin();
+                    .when(roleValidator).requireAdminAccess();
 
             assertThatThrownBy(() -> bruteForceService.getConfig())
                     .isInstanceOf(AccessDeniedException.class)
@@ -196,7 +196,7 @@ class BruteForceServiceTest {
 
             assertThat(response).isNotNull();
             assertThat(response.getMaxLoginFailures()).isEqualTo(10);
-            verify(roleValidator).requireSuperAdmin();
+            verify(roleValidator).requireAdminAccess();
             verify(keycloakSyncService).updateBruteForceConfig(any());
             verify(keycloakSyncService).getBruteForceConfig();
         }
@@ -252,7 +252,7 @@ class BruteForceServiceTest {
         @DisplayName("should throw AccessDeniedException when not SUPER_ADMIN")
         void shouldThrowAccessDeniedWhenNotSuperAdmin() {
             doThrow(new AccessDeniedException("Access denied"))
-                    .when(roleValidator).requireSuperAdmin();
+                    .when(roleValidator).requireAdminAccess();
 
             assertThatThrownBy(() -> bruteForceService.updateConfig(validRequest()))
                     .isInstanceOf(AccessDeniedException.class);
@@ -283,7 +283,7 @@ class BruteForceServiceTest {
             assertThat(response.getNumFailures()).isEqualTo(5);
             assertThat(response.getLastFailure()).isNotNull();
             assertThat(response.getLastIPFailure()).isEqualTo("10.0.0.1");
-            verify(roleValidator).requireSuperAdmin();
+            verify(roleValidator).requireAdminAccess();
         }
 
         @Test
@@ -309,7 +309,7 @@ class BruteForceServiceTest {
         @DisplayName("should throw AccessDeniedException when not SUPER_ADMIN")
         void shouldThrowAccessDeniedWhenNotSuperAdmin() {
             doThrow(new AccessDeniedException("Access denied"))
-                    .when(roleValidator).requireSuperAdmin();
+                    .when(roleValidator).requireAdminAccess();
 
             assertThatThrownBy(() -> bruteForceService.getUserStatus("user-abc"))
                     .isInstanceOf(AccessDeniedException.class);
@@ -319,7 +319,7 @@ class BruteForceServiceTest {
     }
 
     // -----------------------------------------------------------------------
-    // API 4 — DELETE /users/{userId}
+    // API 4 — DELETE /users/{userId}/unlock
     // -----------------------------------------------------------------------
 
     @Nested
@@ -333,7 +333,7 @@ class BruteForceServiceTest {
 
             bruteForceService.unlockUser(userId);
 
-            verify(roleValidator).requireSuperAdmin();
+            verify(roleValidator).requireAdminAccess();
             verify(keycloakSyncService).clearUserBruteForce(eq(userId));
         }
 
@@ -341,7 +341,7 @@ class BruteForceServiceTest {
         @DisplayName("should throw AccessDeniedException when not SUPER_ADMIN")
         void shouldThrowAccessDeniedWhenNotSuperAdmin() {
             doThrow(new AccessDeniedException("Access denied"))
-                    .when(roleValidator).requireSuperAdmin();
+                    .when(roleValidator).requireAdminAccess();
 
             assertThatThrownBy(() -> bruteForceService.unlockUser("user-abc"))
                     .isInstanceOf(AccessDeniedException.class);
@@ -351,7 +351,7 @@ class BruteForceServiceTest {
     }
 
     // -----------------------------------------------------------------------
-    // API 5 — DELETE /users
+    // API 5 — DELETE /users/unlock
     // -----------------------------------------------------------------------
 
     @Nested
@@ -363,7 +363,7 @@ class BruteForceServiceTest {
         void shouldClearBruteForceForAllUsers() {
             bruteForceService.unlockAllUsers();
 
-            verify(roleValidator).requireSuperAdmin();
+            verify(roleValidator).requireAdminAccess();
             verify(keycloakSyncService).clearAllBruteForce();
         }
 
@@ -371,7 +371,7 @@ class BruteForceServiceTest {
         @DisplayName("should throw AccessDeniedException when not SUPER_ADMIN")
         void shouldThrowAccessDeniedWhenNotSuperAdmin() {
             doThrow(new AccessDeniedException("Access denied"))
-                    .when(roleValidator).requireSuperAdmin();
+                    .when(roleValidator).requireAdminAccess();
 
             assertThatThrownBy(() -> bruteForceService.unlockAllUsers())
                     .isInstanceOf(AccessDeniedException.class);
@@ -409,7 +409,7 @@ class BruteForceServiceTest {
             assertThat(result.getContent().get(0).getNumFailures()).isEqualTo(5);
             assertThat(result.getContent().get(0).getLastFailure()).isNotNull();
             assertThat(result.getTotalElements()).isEqualTo(1);
-            verify(roleValidator).requireSuperAdmin();
+            verify(roleValidator).requireAdminAccess();
         }
 
         @Test
@@ -437,7 +437,7 @@ class BruteForceServiceTest {
         @DisplayName("should throw AccessDeniedException when not SUPER_ADMIN")
         void shouldThrowAccessDeniedWhenNotSuperAdmin() {
             doThrow(new AccessDeniedException("Access denied"))
-                    .when(roleValidator).requireSuperAdmin();
+                    .when(roleValidator).requireAdminAccess();
 
             assertThatThrownBy(() -> bruteForceService.getLockedUsers(0, 20))
                     .isInstanceOf(AccessDeniedException.class);
