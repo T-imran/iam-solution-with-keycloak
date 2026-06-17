@@ -1,9 +1,9 @@
-package com.era.ums.modules.credential.swagger;
+package com.era.ums.modules.bruteforce.swagger;
 
-import com.era.ums.modules.credential.dto.BruteForceConfigRequest;
-import com.era.ums.modules.credential.dto.BruteForceConfigResponse;
-import com.era.ums.modules.credential.dto.LockedUserResponse;
-import com.era.ums.modules.credential.dto.UserBruteForceStatusResponse;
+import com.era.ums.modules.bruteforce.dto.BruteForceConfigRequest;
+import com.era.ums.modules.bruteforce.dto.BruteForceConfigResponse;
+import com.era.ums.modules.bruteforce.dto.LockedUserResponse;
+import com.era.ums.modules.bruteforce.dto.UserBruteForceStatusResponse;
 import com.era.ums.shared.response.PagedResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;

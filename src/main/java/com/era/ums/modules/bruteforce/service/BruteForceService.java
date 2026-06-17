@@ -1,11 +1,11 @@
-package com.era.ums.modules.credential.service;
+package com.era.ums.modules.bruteforce.service;
 
 import com.era.ums.infrastructure.keycloak.KeycloakSyncService;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
-import com.era.ums.modules.credential.dto.BruteForceConfigRequest;
-import com.era.ums.modules.credential.dto.BruteForceConfigResponse;
-import com.era.ums.modules.credential.dto.LockedUserResponse;
-import com.era.ums.modules.credential.dto.UserBruteForceStatusResponse;
+import com.era.ums.modules.bruteforce.dto.BruteForceConfigRequest;
+import com.era.ums.modules.bruteforce.dto.BruteForceConfigResponse;
+import com.era.ums.modules.bruteforce.dto.LockedUserResponse;
+import com.era.ums.modules.bruteforce.dto.UserBruteForceStatusResponse;
 import com.era.ums.shared.auth.RoleValidator;
 import com.era.ums.shared.response.PagedResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -29,13 +29,13 @@ public class BruteForceService {
     }
 
     public BruteForceConfigResponse getConfig() {
-        roleValidator.requireSuperAdmin();
+        roleValidator.requireAdminAccess();
         Map<String, Object> realm = keycloakSyncService.getBruteForceConfig();
         return mapToConfigResponse(realm);
     }
 
     public BruteForceConfigResponse updateConfig(BruteForceConfigRequest request) {
-        roleValidator.requireSuperAdmin();
+        roleValidator.requireAdminAccess();
 
         Map<String, Object> payload = new HashMap<>();
         payload.put("bruteForceProtected", request.isBruteForceProtected());
@@ -57,25 +57,25 @@ public class BruteForceService {
     }
 
     public UserBruteForceStatusResponse getUserStatus(String userId) {
-        roleValidator.requireSuperAdmin();
+        roleValidator.requireAdminAccess();
         Map<String, Object> status = keycloakSyncService.getUserBruteForceStatus(userId);
         return mapToUserStatus(userId, status);
     }
 
     public void unlockUser(String userId) {
-        roleValidator.requireSuperAdmin();
+        roleValidator.requireAdminAccess();
         keycloakSyncService.clearUserBruteForce(userId);
         log.info("Brute force lock cleared for user: {}", userId);
     }
 
     public void unlockAllUsers() {
-        roleValidator.requireSuperAdmin();
+        roleValidator.requireAdminAccess();
         keycloakSyncService.clearAllBruteForce();
         log.info("Brute force lock cleared for all users");
     }
 
     public PagedResponse<LockedUserResponse> getLockedUsers(int page, int size) {
-        roleValidator.requireSuperAdmin();
+        roleValidator.requireAdminAccess();
 
         List<KeycloakUserRepresentation> allUsers = keycloakSyncService.listAllUsers();
 
