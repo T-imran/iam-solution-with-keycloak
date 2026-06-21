@@ -18,6 +18,7 @@ import com.era.ums.modules.auth.dto.VerifyForgotPasswordOtpResponse;
 import com.era.ums.modules.notification.service.NotificationFactory;
 import com.era.ums.modules.notification.service.NotificationService;
 import com.era.ums.modules.otp.service.OtpService;
+import com.era.ums.shared.audit.AuditEventPublisher;
 import com.era.ums.shared.enums.AuthEventType;
 import com.era.ums.shared.exception.AccessDeniedException;
 import com.era.ums.shared.exception.AccountTemporarilyLockedException;
@@ -37,6 +38,7 @@ public class AuthService {
     private final UserLoginValidationService userLoginValidationService;
     private final OtpService otpService;
     private final AuthAuditService authAuditService;
+    private final AuditEventPublisher auditEventPublisher;
     private final NotificationService notificationService;
     private final NotificationFactory notificationFactory;
 
@@ -47,6 +49,7 @@ public class AuthService {
             UserLoginValidationService userLoginValidationService,
             OtpService otpService,
             AuthAuditService authAuditService,
+            AuditEventPublisher auditEventPublisher,
             NotificationService notificationService,
             NotificationFactory notificationFactory) {
         this.keycloakAuthClient = keycloakAuthClient;
@@ -55,6 +58,7 @@ public class AuthService {
         this.userLoginValidationService = userLoginValidationService;
         this.otpService = otpService;
         this.authAuditService = authAuditService;
+        this.auditEventPublisher = auditEventPublisher;
         this.notificationService = notificationService;
         this.notificationFactory = notificationFactory;
     }
@@ -74,7 +78,7 @@ public class AuthService {
             String deviceId = authAuditService.getCurrentDeviceId();
             boolean isNewDevice = deviceId != null && !authAuditService.hasSeenDevice(keycloakUserId, deviceId);
 
-            authAuditService.record(AuthEventType.LOGIN_SUCCESS, request.getUsername(), keycloakUserId, request.getClientId());
+            auditEventPublisher.publish(AuthEventType.LOGIN_SUCCESS, request.getUsername(), keycloakUserId, request.getClientId());
 
             if (isNewDevice) {
                 try {
@@ -100,7 +104,7 @@ public class AuthService {
                 throw ex;
             }
 
-            authAuditService.record(
+            auditEventPublisher.publish(
                     AuthEventType.LOGIN_REQUIRES_PASSWORD_RESET,
                     request.getUsername(),
                     user.getId(),
@@ -118,7 +122,7 @@ public class AuthService {
                 case ACCOUNT_TEMPORARILY_LOCKED -> AuthEventType.LOGIN_BLOCKED_LOCKED;
                 case INVALID_CREDENTIALS -> AuthEventType.LOGIN_FAILED;
             };
-            authAuditService.record(auditEvent, request.getUsername(), null, request.getClientId(), reason.name());
+            auditEventPublisher.publish(auditEvent, request.getUsername(), null, request.getClientId(), reason.name());
             throw switch (reason) {
                 case USER_DISABLED -> new UserDisabledException(
                         "Your account has been disabled. Please contact the administrator.");
@@ -131,7 +135,7 @@ public class AuthService {
 
     public TokenResponse refresh(RefreshRequest request) {
         TokenResponse tokenResponse = keycloakAuthClient.refresh(request.getRefreshToken());
-        authAuditService.record(
+        auditEventPublisher.publish(
                 AuthEventType.TOKEN_REFRESH,
                 null,
                 authAuditService.extractSubFromJwt(tokenResponse.getAccessToken()),
@@ -142,7 +146,7 @@ public class AuthService {
     public void logout(LogoutRequest request) {
         String keycloakUserId = authAuditService.extractSubFromJwt(request.getRefreshToken());
         keycloakAuthClient.logout(request.getRefreshToken());
-        authAuditService.record(AuthEventType.LOGOUT, null, keycloakUserId, null);
+        auditEventPublisher.publish(AuthEventType.LOGOUT, null, keycloakUserId, null);
     }
 
     public void resetPassword(ResetPasswordRequest request) {
@@ -157,7 +161,7 @@ public class AuthService {
 
         keycloakAdminClient.resetUserPassword(user.getId(), request.getNewPassword(), false);
         keycloakAdminClient.clearUpdatePasswordRequiredAction(user.getId());
-        authAuditService.record(AuthEventType.PASSWORD_RESET, request.getUsername(), user.getId(), null);
+        auditEventPublisher.publish(AuthEventType.PASSWORD_RESET, request.getUsername(), user.getId(), null);
     }
 
     public void requestForgotPasswordOtp(ForgotPasswordRequest request) {

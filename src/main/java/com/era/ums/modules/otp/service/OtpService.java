@@ -8,8 +8,8 @@ import com.era.ums.modules.auth.dto.ResendOtpRequest;
 import com.era.ums.modules.auth.dto.VerifyForgotPasswordOtpRequest;
 import com.era.ums.modules.auth.dto.VerifyForgotPasswordOtpResponse;
 import com.era.ums.modules.notification.service.NotificationFactory;
-import com.era.ums.modules.auth.service.AuthAuditService;
 import com.era.ums.modules.notification.service.NotificationService;
+import com.era.ums.shared.audit.AuditEventPublisher;
 import com.era.ums.modules.otp.config.OtpProperties;
 import com.era.ums.modules.otp.domain.OtpRequest;
 import com.era.ums.modules.otp.repository.OtpRequestRepository;
@@ -40,7 +40,7 @@ public class OtpService {
     private final NotificationService notificationService;
     private final NotificationFactory notificationFactory;
     private final OtpProperties otpProperties;
-    private final AuthAuditService authAuditService;
+    private final AuditEventPublisher auditEventPublisher;
 
     public OtpService(
             KeycloakSyncService keycloakSyncService,
@@ -48,15 +48,14 @@ public class OtpService {
             NotificationService notificationService,
             NotificationFactory notificationFactory,
             OtpProperties otpProperties,
-            AuthAuditService authAuditService) {
+            AuditEventPublisher auditEventPublisher) {
 
         this.keycloakSyncService = keycloakSyncService;
         this.otpRequestRepository = otpRequestRepository;
         this.notificationService = notificationService;
         this.notificationFactory = notificationFactory;
         this.otpProperties = otpProperties;
-        this.authAuditService = authAuditService;
-
+        this.auditEventPublisher = auditEventPublisher;
     }
 
     @Transactional
@@ -72,7 +71,7 @@ public class OtpService {
         KeycloakUserRepresentation user = optionalUser.get();
 
         if (user.getRequiredActions() != null && user.getRequiredActions().contains("UPDATE_PASSWORD")) {
-            authAuditService.record(
+            auditEventPublisher.publish(
                     AuthEventType.FORGOT_PASSWORD_BLOCKED,
                     user.getUsername(),
                     user.getId(),
@@ -98,7 +97,7 @@ public class OtpService {
 
         otpRequestRepository.save(otpRequest);
 
-        authAuditService.record(
+        auditEventPublisher.publish(
                 AuthEventType.FORGOT_PASSWORD_OTP_REQUESTED,
                 user.getUsername(),
                 user.getId(),
@@ -120,7 +119,7 @@ public class OtpService {
         KeycloakUserRepresentation user = optionalUser.get();
 
         if (user.getRequiredActions() != null && user.getRequiredActions().contains("UPDATE_PASSWORD")) {
-            authAuditService.record(
+            auditEventPublisher.publish(
                     AuthEventType.FORGOT_PASSWORD_BLOCKED,
                     user.getUsername(),
                     user.getId(),
@@ -168,7 +167,7 @@ public class OtpService {
 
         otpRequestRepository.save(otpRequest);
 
-        authAuditService.record(
+        auditEventPublisher.publish(
                 AuthEventType.FORGOT_PASSWORD_OTP_RESENT,
                 user.getUsername(),
                 user.getId(),
@@ -190,7 +189,7 @@ public class OtpService {
         if (otpRequest.getAttemptCount() > otpRequest.getMaxAttempts()) {
             otpRequest.setUsedAt(Instant.now());
             otpRequestRepository.save(otpRequest);
-            authAuditService.record(
+            auditEventPublisher.publish(
                     AuthEventType.FORGOT_PASSWORD_OTP_FAILED,
                     otpRequest.getUsername(),
                     otpRequest.getKeycloakUserId(),
@@ -201,7 +200,7 @@ public class OtpService {
 
         if (!otpRequest.getOtpHash().equals(hashOtp(request.getOtp()))) {
             otpRequestRepository.save(otpRequest);
-            authAuditService.record(
+            auditEventPublisher.publish(
                     AuthEventType.FORGOT_PASSWORD_OTP_FAILED,
                     otpRequest.getUsername(),
                     otpRequest.getKeycloakUserId(),
@@ -215,7 +214,7 @@ public class OtpService {
         otpRequest.setVerificationToken(verificationToken);
         otpRequestRepository.save(otpRequest);
 
-        authAuditService.record(
+        auditEventPublisher.publish(
                 AuthEventType.FORGOT_PASSWORD_OTP_VERIFIED,
                 otpRequest.getUsername(),
                 otpRequest.getKeycloakUserId(),
@@ -245,7 +244,7 @@ public class OtpService {
         otpRequest.setUsedAt(Instant.now());
         otpRequestRepository.save(otpRequest);
 
-        authAuditService.record(
+        auditEventPublisher.publish(
                 AuthEventType.FORGOT_PASSWORD_RESET,
                 otpRequest.getUsername(),
                 otpRequest.getKeycloakUserId(),

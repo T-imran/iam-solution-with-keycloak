@@ -9,44 +9,20 @@ import org.springframework.stereotype.Service;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
+/**
+ * HTTP + JWT context utilities for the auth module.
+ * Audit writing is handled asynchronously by AuditEventPublisher + AuditEventListener.
+ */
 @Slf4j
 @Service
 public class AuthAuditService {
 
-    private final AuthAuditLogWriter writer;
     private final AuthAuditLogRepository repository;
     private final HttpServletRequest request;
 
-    public AuthAuditService(AuthAuditLogWriter writer,
-                            AuthAuditLogRepository repository,
-                            HttpServletRequest request) {
-        this.writer = writer;
+    public AuthAuditService(AuthAuditLogRepository repository, HttpServletRequest request) {
         this.repository = repository;
         this.request = request;
-    }
-
-    public void record(AuthEventType eventType, String username, String keycloakUserId, String clientId) {
-        record(eventType, username, keycloakUserId, clientId, null);
-    }
-
-    public void record(AuthEventType eventType,
-                       String username,
-                       String keycloakUserId,
-                       String clientId,
-                       String failureReason) {
-        try {
-            writer.write(
-                    eventType,
-                    username,
-                    keycloakUserId,
-                    clientId,
-                    resolveClientIp(),
-                    truncate(request.getHeader("User-Agent"), 500),
-                    failureReason,
-                    truncate(request.getHeader("X-Device-ID"), 255));
-        } catch (Exception ex) {
-            log.error("Auth audit record failed [event={}]: {}", eventType, ex.getMessage());
-        }
     }
 
     public String getCurrentDeviceId() {
@@ -54,7 +30,11 @@ public class AuthAuditService {
     }
 
     public String getClientIp() {
-        return resolveClientIp();
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
     }
 
     public boolean hasSeenDevice(String keycloakUserId, String deviceId) {
@@ -84,14 +64,6 @@ public class AuthAuditService {
             log.debug("Could not extract '{}' from JWT: {}", claim, ex.getMessage());
             return null;
         }
-    }
-
-    private String resolveClientIp() {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 
     private String extractJsonStringValue(String json, String key) {

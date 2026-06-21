@@ -4,6 +4,7 @@ import com.era.ums.infrastructure.keycloak.KeycloakAuthClient;
 import com.era.ums.infrastructure.keycloak.KeycloakSyncService;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakSessionRepresentation;
 import com.era.ums.modules.auth.dto.ChangePasswordRequest;
+import com.era.ums.shared.audit.AuditEventPublisher;
 import com.era.ums.shared.enums.AuthEventType;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -17,14 +18,14 @@ public class ChangePasswordService {
 
     private final KeycloakAuthClient keycloakAuthClient;
     private final KeycloakSyncService keycloakSyncService;
-    private final AuthAuditService authAuditService;
+    private final AuditEventPublisher auditEventPublisher;
 
     public ChangePasswordService(KeycloakAuthClient keycloakAuthClient,
                                  KeycloakSyncService keycloakSyncService,
-                                 AuthAuditService authAuditService) {
+                                 AuditEventPublisher auditEventPublisher) {
         this.keycloakAuthClient = keycloakAuthClient;
         this.keycloakSyncService = keycloakSyncService;
-        this.authAuditService = authAuditService;
+        this.auditEventPublisher = auditEventPublisher;
     }
 
     public void changePassword(String keycloakId, String username, String currentSessionId,
@@ -47,7 +48,7 @@ public class ChangePasswordService {
         keycloakSyncService.resetUserPassword(keycloakId, request.getNewPassword(), false);
 
         // 3) Record the successful self-service password change (no clientId for this endpoint).
-        authAuditService.record(AuthEventType.PASSWORD_CHANGED, username, keycloakId, null);
+        auditEventPublisher.publish(AuthEventType.PASSWORD_CHANGED, username, keycloakId, null);
 
         // 4) Terminate every OTHER session so old tokens can't keep working, while keeping
         //    the current session alive (the user just re-verified their password here).
