@@ -74,7 +74,7 @@ services:
 
       # Server Configurations
       SERVER_PORT: 8089
-      CORS_ALLOWED_ORIGINS: http://ums.10.11.204.29.nip.io,http://10.11.204.29:8181 # Replace with your client origin if different
+      CORS_ALLOWED_ORIGINS: http://ums.10.11.204.29.nip.io,http://10.11.204.29:8181,http://10.11.200.32:4200 # Replace with your client origin if different
 
       # Mail Configuration
       MAIL_HOST: smtp.office365.com # Replace with your actual SMTP host
