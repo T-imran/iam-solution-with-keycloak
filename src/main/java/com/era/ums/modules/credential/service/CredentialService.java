@@ -29,7 +29,7 @@ public class CredentialService {
     }
 
     public ResetPasswordResponse resetUserPassword(String keycloakId, ResetPasswordRequest request) {
-        roleValidator.requireSuperAdmin();
+        roleValidator.requireAdminAccess();
 
         if (!request.getPassword().equals(request.getConfirmPassword())) {
             throw new IllegalArgumentException("Passwords do not match");
@@ -47,7 +47,7 @@ public class CredentialService {
     }
 
     public List<CredentialItemResponse> listUserCredentials(String keycloakId) {
-        roleValidator.requireSuperAdmin();
+        roleValidator.requireAdminAccess();
         return keycloakSyncService.listUserCredentials(keycloakId)
                 .stream()
                 .map(this::toCredentialItemResponse)

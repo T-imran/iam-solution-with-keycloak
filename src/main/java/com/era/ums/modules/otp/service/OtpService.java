@@ -4,17 +4,19 @@ import com.era.ums.infrastructure.keycloak.KeycloakSyncService;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
 import com.era.ums.modules.auth.dto.ForgotPasswordRequest;
 import com.era.ums.modules.auth.dto.ForgotPasswordResetRequest;
+import com.era.ums.modules.auth.dto.ResendOtpRequest;
 import com.era.ums.modules.auth.dto.VerifyForgotPasswordOtpRequest;
 import com.era.ums.modules.auth.dto.VerifyForgotPasswordOtpResponse;
-import com.era.ums.modules.notification.dto.NotificationMessage;
+import com.era.ums.modules.notification.service.NotificationFactory;
+import com.era.ums.modules.auth.service.AuthAuditService;
 import com.era.ums.modules.notification.service.NotificationService;
 import com.era.ums.modules.otp.config.OtpProperties;
 import com.era.ums.modules.otp.domain.OtpRequest;
 import com.era.ums.modules.otp.repository.OtpRequestRepository;
+import com.era.ums.shared.enums.AuthEventType;
 import com.era.ums.shared.enums.OtpRequestMethod;
 import com.era.ums.shared.exception.ResourceNotFoundException;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,7 +25,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
@@ -34,25 +35,28 @@ import java.util.concurrent.ThreadLocalRandom;
 @Service
 public class OtpService {
 
-    private static final String STATIC_OTP = "123456";
-
     private final KeycloakSyncService keycloakSyncService;
     private final OtpRequestRepository otpRequestRepository;
     private final NotificationService notificationService;
+    private final NotificationFactory notificationFactory;
     private final OtpProperties otpProperties;
-    private final Environment environment;
+    private final AuthAuditService authAuditService;
 
     public OtpService(
             KeycloakSyncService keycloakSyncService,
             OtpRequestRepository otpRequestRepository,
             NotificationService notificationService,
+            NotificationFactory notificationFactory,
             OtpProperties otpProperties,
-            Environment environment) {
+            AuthAuditService authAuditService) {
+
         this.keycloakSyncService = keycloakSyncService;
         this.otpRequestRepository = otpRequestRepository;
         this.notificationService = notificationService;
+        this.notificationFactory = notificationFactory;
         this.otpProperties = otpProperties;
-        this.environment = environment;
+        this.authAuditService = authAuditService;
+
     }
 
     @Transactional
@@ -68,6 +72,12 @@ public class OtpService {
         KeycloakUserRepresentation user = optionalUser.get();
 
         if (user.getRequiredActions() != null && user.getRequiredActions().contains("UPDATE_PASSWORD")) {
+            authAuditService.record(
+                    AuthEventType.FORGOT_PASSWORD_BLOCKED,
+                    user.getUsername(),
+                    user.getId(),
+                    null,
+                    "TEMPORARY_PASSWORD_ACTIVE");
             throw new IllegalArgumentException(
                     "Your account has a temporary password. Please login with your temporary password and reset it from the login screen.");
         }
@@ -87,6 +97,83 @@ public class OtpService {
                 .build();
 
         otpRequestRepository.save(otpRequest);
+
+        authAuditService.record(
+                AuthEventType.FORGOT_PASSWORD_OTP_REQUESTED,
+                user.getUsername(),
+                user.getId(),
+                null);
+
+        sendOtpNotification(request.getRequestMethod(), identifier, otp);
+    }
+
+    @Transactional
+    public void resendForgotPasswordOtp(ResendOtpRequest request) {
+        String identifier = normalizeIdentifier(request.getIdentifier(), request.getRequestMethod());
+        Optional<KeycloakUserRepresentation> optionalUser =
+                keycloakSyncService.findUserByIdentifier(identifier, request.getRequestMethod());
+
+        if (optionalUser.isEmpty()) {
+            return;
+        }
+
+        KeycloakUserRepresentation user = optionalUser.get();
+
+        if (user.getRequiredActions() != null && user.getRequiredActions().contains("UPDATE_PASSWORD")) {
+            authAuditService.record(
+                    AuthEventType.FORGOT_PASSWORD_BLOCKED,
+                    user.getUsername(),
+                    user.getId(),
+                    null,
+                    "TEMPORARY_PASSWORD_ACTIVE");
+            throw new IllegalArgumentException(
+                    "Your account has a temporary password. Please login with your temporary password and reset it from the login screen.");
+        }
+
+        // Cooldown guard — prevent resend spam
+        otpRequestRepository
+                .findTopByIdentifierAndRequestMethodOrderByCreatedAtDesc(identifier, request.getRequestMethod())
+                .ifPresent(latest -> {
+                    if (latest.getCreatedAt() != null) {
+                        long secondsSinceLast = ChronoUnit.SECONDS.between(latest.getCreatedAt(), Instant.now());
+                        long remaining = otpProperties.getResendCooldownSeconds() - secondsSinceLast;
+                        if (remaining > 0) {
+                            throw new IllegalArgumentException(
+                                    "Please wait " + remaining + " second(s) before requesting a new OTP.");
+                        }
+                    }
+                });
+
+        // Resend threshold — cap total OTPs issued per identifier per hour
+        long resendsInLastHour = otpRequestRepository.countByIdentifierAndRequestMethodAndCreatedAtAfter(
+                identifier, request.getRequestMethod(), Instant.now().minus(1, ChronoUnit.HOURS));
+        if (resendsInLastHour >= otpProperties.getMaxResendsPerHour()) {
+            throw new IllegalArgumentException(
+                    "OTP resend limit reached. Please try again after an hour.");
+        }
+
+        invalidateExistingOtps(user.getId(), request.getRequestMethod());
+
+        String otp = generateOtp();
+        Instant now = Instant.now();
+        OtpRequest otpRequest = OtpRequest.builder()
+                .keycloakUserId(user.getId())
+                .username(user.getUsername())
+                .identifier(identifier)
+                .requestMethod(request.getRequestMethod())
+                .otpHash(hashOtp(otp))
+                .expiresAt(now.plus(otpProperties.getExpiryMinutes(), ChronoUnit.MINUTES))
+                .maxAttempts(otpProperties.getMaxAttempts())
+                .build();
+
+        otpRequestRepository.save(otpRequest);
+
+        authAuditService.record(
+                AuthEventType.FORGOT_PASSWORD_OTP_RESENT,
+                user.getUsername(),
+                user.getId(),
+                null);
+
         sendOtpNotification(request.getRequestMethod(), identifier, otp);
     }
 
@@ -103,11 +190,23 @@ public class OtpService {
         if (otpRequest.getAttemptCount() > otpRequest.getMaxAttempts()) {
             otpRequest.setUsedAt(Instant.now());
             otpRequestRepository.save(otpRequest);
+            authAuditService.record(
+                    AuthEventType.FORGOT_PASSWORD_OTP_FAILED,
+                    otpRequest.getUsername(),
+                    otpRequest.getKeycloakUserId(),
+                    null,
+                    "ATTEMPT_LIMIT_EXCEEDED");
             throw new IllegalArgumentException("OTP attempt limit exceeded");
         }
 
         if (!otpRequest.getOtpHash().equals(hashOtp(request.getOtp()))) {
             otpRequestRepository.save(otpRequest);
+            authAuditService.record(
+                    AuthEventType.FORGOT_PASSWORD_OTP_FAILED,
+                    otpRequest.getUsername(),
+                    otpRequest.getKeycloakUserId(),
+                    null,
+                    "WRONG_OTP");
             throw new IllegalArgumentException("Invalid OTP");
         }
 
@@ -115,6 +214,12 @@ public class OtpService {
         otpRequest.setVerifiedAt(Instant.now());
         otpRequest.setVerificationToken(verificationToken);
         otpRequestRepository.save(otpRequest);
+
+        authAuditService.record(
+                AuthEventType.FORGOT_PASSWORD_OTP_VERIFIED,
+                otpRequest.getUsername(),
+                otpRequest.getKeycloakUserId(),
+                null);
 
         return VerifyForgotPasswordOtpResponse.builder()
                 .verificationToken(verificationToken)
@@ -139,6 +244,12 @@ public class OtpService {
 
         otpRequest.setUsedAt(Instant.now());
         otpRequestRepository.save(otpRequest);
+
+        authAuditService.record(
+                AuthEventType.FORGOT_PASSWORD_RESET,
+                otpRequest.getUsername(),
+                otpRequest.getKeycloakUserId(),
+                null);
     }
 
     private void invalidateExistingOtps(String keycloakUserId, OtpRequestMethod requestMethod) {
@@ -163,32 +274,15 @@ public class OtpService {
         }
     }
 
-    private void sendOtpNotification(
-            OtpRequestMethod requestMethod,
-            String identifier,
-            String otp) {
-        String body = "Your UMS password reset OTP is " + otp
-                + ". It will expire in " + otpProperties.getExpiryMinutes() + " minutes.";
-
-        NotificationMessage message = NotificationMessage.builder()
-                .destination(identifier)
-                .subject("UMS Password Reset OTP")
-                .body(body)
-                .build();
-
+    private void sendOtpNotification(OtpRequestMethod requestMethod, String identifier, String otp) {
         if (requestMethod == OtpRequestMethod.EMAIL) {
-            notificationService.sendEmail(message);
+            notificationService.sendEmail(notificationFactory.forgotPasswordOtp(identifier, otp));
         } else {
-            notificationService.sendSms(message);
+            notificationService.sendSms(notificationFactory.forgotPasswordOtp(identifier, otp));
         }
     }
 
     private String generateOtp() {
-        if (Arrays.stream(environment.getActiveProfiles())
-                .anyMatch(p -> p.equals("local") || p.equals("dev"))) {
-            log.info("[DEV] Static OTP is active — use {} for testing", STATIC_OTP);
-            return STATIC_OTP;
-        }
         int upperBound = (int) Math.pow(10, otpProperties.getLength());
         int lowerBound = (int) Math.pow(10, otpProperties.getLength() - 1);
         return String.valueOf(ThreadLocalRandom.current().nextInt(lowerBound, upperBound));

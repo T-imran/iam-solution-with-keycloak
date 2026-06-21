@@ -19,6 +19,27 @@ spring:
         jwt:
           jwk-set-uri: http://10.11.204.29:9191/realms/ums-realm/protocol/openid-connect/certs
 
+  mail:
+    host: smtp.office365.com
+    port: 587
+    username: era_test@erainfotechbd.com
+    password: Adm!n@106607
+    default-encoding: UTF-8
+
+    properties:
+      mail:
+        smtp:
+          from: era_test@erainfotechbd.com
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connection-timeout: 10000
+          timeout: 10000
+          write-timeout: 10000
+        transport:
+          protocol: smtp
+        debug: true   # keep in dev only; disable in prod
 keycloak:
   auth-server-url: http://10.11.204.29:9191
   realm: ums-realm
@@ -48,3 +69,6 @@ otp:
   max-attempts: 5
   reset-window-minutes: 10
   length: 6
+  resend-cooldown-seconds: 60
+  max-resends-per-hour: 5
+

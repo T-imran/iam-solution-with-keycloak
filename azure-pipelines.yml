@@ -1,0 +1,147 @@
+trigger:
+  branches:
+    include:
+      - ci-cd
+
+stages:
+  - stage: BuildAndDeploy
+    displayName: 'Build and deploy UMS backend'
+
+    jobs:
+      - job: Deploy
+        pool:
+          name: 'Default'
+
+        variables:
+          DEV_DEPLOY_HOST: "10.11.204.29"
+          DEV_DEPLOY_USER: "era"
+          DEV_DEPLOY_PATH: "/home/era/Apps/los-BE"
+
+        steps:
+          - script: |
+              cd /home/era/Scripts/ums
+              ./ums-BE.sh
+            displayName: "Run deployment script"
+
+          # SUCCESS NOTIFICATION
+          - script: |
+              cat > payload.json <<EOF
+              {
+                "type": "message",
+                "attachments": [
+                  {
+                    "contentType": "application/vnd.microsoft.card.adaptive",
+                    "content": {
+                      "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                      "type": "AdaptiveCard",
+                      "version": "1.4",
+                      "body": [
+                        {
+                          "type": "TextBlock",
+                          "text": "✅ DEV Deployment Successful",
+                          "weight": "Bolder",
+                          "size": "Large",
+                          "color": "Good"
+                        },
+                        {
+                          "type": "FactSet",
+                          "facts": [
+                            {
+                              "title": "Project",
+                              "value": "$(Build.Repository.Name)"
+                            },
+                            {
+                              "title": "Branch",
+                              "value": "$(Build.SourceBranchName)"
+                            },
+                            {
+                              "title": "Build",
+                              "value": "$(Build.BuildNumber)"
+                            },
+                            {
+                              "title": "Triggered By",
+                              "value": "$(Build.RequestedFor)"
+                            },
+                            {
+                              "title": "Server",
+                              "value": "$(DEV_DEPLOY_HOST)"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "TextBlock",
+                          "text": "Deployment completed successfully.",
+                          "wrap": true
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+              EOF
+
+              curl -X POST \
+                -H "Content-Type: application/json" \
+                -d @payload.json \
+                "$(UMS-WEBHOOK)"
+            displayName: 'Notify Teams Success'
+            condition: succeeded()
+
+          # FAILURE NOTIFICATION
+          - script: |
+              cat > payload.json <<EOF
+              {
+                "type": "message",
+                "attachments": [
+                  {
+                    "contentType": "application/vnd.microsoft.card.adaptive",
+                    "content": {
+                      "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                      "type": "AdaptiveCard",
+                      "version": "1.4",
+                      "body": [
+                        {
+                          "type": "TextBlock",
+                          "text": "❌ DEV Deployment Failed",
+                          "weight": "Bolder",
+                          "size": "Large",
+                          "color": "Attention"
+                        },
+                        {
+                          "type": "FactSet",
+                          "facts": [
+                            {
+                              "title": "Project",
+                              "value": "$(Build.Repository.Name)"
+                            },
+                            {
+                              "title": "Branch",
+                              "value": "$(Build.SourceBranchName)"
+                            },
+                            {
+                              "title": "Build",
+                              "value": "$(Build.BuildNumber)"
+                            },
+                            {
+                              "title": "Triggered By",
+                              "value": "$(Build.RequestedFor)"
+                            },
+                            {
+                              "title": "Server",
+                              "value": "$(DEV_DEPLOY_HOST)"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+              EOF
+
+              curl -X POST \
+                -H "Content-Type: application/json" \
+                -d @payload.json \
+                "$(UMS-WEBHOOK)"
+            displayName: 'Notify Teams Failure'
+            condition: failed()

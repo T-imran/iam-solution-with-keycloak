@@ -46,6 +46,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/logout",
                                 "/api/v1/auth/reset-password",
                                 "/api/v1/auth/forgot-password/request-otp",
+                                "/api/v1/auth/forgot-password/resend-otp",
                                 "/api/v1/auth/forgot-password/verify-otp",
                                 "/api/v1/auth/forgot-password/reset-password"
                         ).permitAll()

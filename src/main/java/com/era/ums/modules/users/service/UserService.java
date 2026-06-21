@@ -2,6 +2,9 @@ package com.era.ums.modules.users.service;
 
 import com.era.ums.infrastructure.keycloak.KeycloakSyncService;
 import com.era.ums.infrastructure.keycloak.dto.KeycloakUserRepresentation;
+import com.era.ums.modules.notification.dto.NotificationMessage;
+import com.era.ums.modules.notification.service.NotificationFactory;
+import com.era.ums.modules.notification.service.NotificationService;
 import com.era.ums.modules.users.dto.CreateUserRequest;
 import com.era.ums.modules.users.dto.UpdateUserRequest;
 import com.era.ums.modules.users.dto.UserResponse;
@@ -25,13 +28,17 @@ public class UserService {
 
     private final KeycloakSyncService keycloakSyncService;
     private final UserMapper userMapper;
+    private final NotificationService notificationService;
+    private final NotificationFactory notificationFactory;
 
     @Value("${app.use-fixed-suggested-password:false}")
     private boolean useFixedSuggestedPassword;
 
-    public UserService(KeycloakSyncService keycloakSyncService, UserMapper userMapper) {
+    public UserService(KeycloakSyncService keycloakSyncService, UserMapper userMapper, NotificationService notificationService, NotificationFactory notificationFactory) {
         this.keycloakSyncService = keycloakSyncService;
         this.userMapper = userMapper;
+        this.notificationService = notificationService;
+        this.notificationFactory = notificationFactory;
     }
 
     @Transactional
@@ -49,6 +56,13 @@ public class UserService {
             request.setPassword(temporaryPassword);
 
             String keycloakId = keycloakSyncService.createUser(request);
+
+            // send email to the user with the temporary password and instructions to change it on first login
+            NotificationMessage message =
+                    notificationFactory.temporaryPassword(request.getEmail(), temporaryPassword);
+
+            notificationService.sendEmail(message);
+
             return userMapper.toResponseFromRequest(request, keycloakId);
 //        }
 
@@ -97,9 +111,9 @@ public class UserService {
     // TODO: replace with password-policy-aware generation when that module exists
     public String generateSuggestedPassword() {
 
-        if (useFixedSuggestedPassword) {
-            return "123456";
-        }
+//        if (useFixedSuggestedPassword) {
+//            return "123456";
+//        }
 
         // Generates a password that satisfies common policy requirements:
         // uppercase, lowercase, digit, special char, minimum 12 length
