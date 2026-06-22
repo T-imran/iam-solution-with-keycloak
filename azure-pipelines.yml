@@ -20,7 +20,7 @@ stages:
         steps:
           - script: |
               cd /home/era/Scripts/ums
-              ./ums-BE.sh "$(Build.SourceBranchName)"
+              ./ums-BE.sh
             displayName: "Run deployment script"
 
           # SUCCESS NOTIFICATION

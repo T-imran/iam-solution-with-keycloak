@@ -204,6 +204,10 @@ public class KeycloakSyncService {
         keycloakAdminClient.deleteGroup(groupId);
     }
 
+    public KeycloakUserRoleMappingRepresentation getGroupRoleMappings(String groupId) {
+        return keycloakAdminClient.getGroupRoleMappings(groupId);
+    }
+
     public List<KeycloakRoleRepresentation> listGroupClientRoles(String groupId,
                                                                  String clientUuid) {
         return keycloakAdminClient.listGroupClientRoles(groupId, clientUuid);
@@ -263,5 +267,34 @@ public class KeycloakSyncService {
 
     public List<java.util.Map<String, Object>> listUserCredentials(String keycloakId) {
         return keycloakAdminClient.listUserCredentials(keycloakId);
+    }
+
+    public String createClient(KeycloakClientRepresentation representation) {
+        return keycloakAdminClient.createClient(representation);
+    }
+
+    public List<KeycloakClientRepresentation> listClients(int fetchSize) {
+        return keycloakAdminClient.listClients(fetchSize);
+    }
+
+    public int countClients(String search) {
+        return keycloakAdminClient.countClients(search);
+    }
+
+    public KeycloakClientRepresentation getClientById(String clientUuid) {
+        return keycloakAdminClient.getClientById(clientUuid);
+    }
+
+    public void deleteClient(String clientUuid) {
+        keycloakAdminClient.deleteClient(clientUuid);
+    }
+
+    public void setClientEnabled(String clientUuid,
+                                 boolean enabled) {
+        keycloakAdminClient.setClientEnabled(clientUuid, enabled);
+    }
+
+    public boolean clientIdExists(String clientId) {
+        return keycloakAdminClient.clientIdExists(clientId);
     }
 }

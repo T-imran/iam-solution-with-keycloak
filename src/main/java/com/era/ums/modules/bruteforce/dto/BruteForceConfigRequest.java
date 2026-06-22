@@ -1,4 +1,4 @@
-package com.era.ums.modules.credential.dto;
+package com.era.ums.modules.bruteforce.dto;
 
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;

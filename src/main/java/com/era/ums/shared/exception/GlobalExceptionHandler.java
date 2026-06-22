@@ -9,13 +9,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.stream.Collectors;
 
-import static com.era.ums.modules.auth.dto.LoginFailureReason.ACCOUNT_TEMPORARILY_LOCKED;
-import static com.era.ums.modules.auth.dto.LoginFailureReason.INVALID_CREDENTIALS;
-import static com.era.ums.modules.auth.dto.LoginFailureReason.USER_DISABLED;
+import static com.era.ums.modules.auth.dto.LoginFailureReason.*;
 
 @Slf4j
 @RestControllerAdvice
@@ -114,6 +110,14 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(ApiResponse.error(message));
+    }
+
+    @ExceptionHandler(AppException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAppException(AppException ex) {
+        log.warn("Application error: {}", ex.getMessage());
+        return ResponseEntity
+                .status(ex.getStatus())
+                .body(ApiResponse.error(ex.getMessage()));
     }
 
     @ExceptionHandler(Exception.class)

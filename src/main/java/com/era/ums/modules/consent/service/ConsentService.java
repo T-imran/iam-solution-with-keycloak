@@ -40,7 +40,7 @@ public class ConsentService {
                                                                   String clientId,
                                                                   int page,
                                                                   int size) {
-        roleValidator.requireSuperAdmin();
+        roleValidator.requireAdminAccess();
 
         Map<String, String> clientNames = clientNameMap();
         List<KeycloakUserRepresentation> users = keycloakSyncService.listAllUsers();
@@ -71,7 +71,7 @@ public class ConsentService {
      * API 2 — All consents granted by a specific user.
      */
     public PagedResponse<ConsentResponse> getUserConsents(String userId, int page, int size) {
-        roleValidator.requireSuperAdmin();
+        roleValidator.requireAdminAccess();
 
         Map<String, String> clientNames = clientNameMap();
         List<ConsentResponse> consents = keycloakSyncService.getUserConsents(userId).stream()
@@ -85,7 +85,7 @@ public class ConsentService {
      * API 3 — All users who consented to a specific client.
      */
     public PagedResponse<ClientConsentResponse> getClientConsents(String clientId, int page, int size) {
-        roleValidator.requireSuperAdmin();
+        roleValidator.requireAdminAccess();
 
         List<KeycloakUserRepresentation> users = keycloakSyncService.listAllUsers();
 
@@ -113,7 +113,7 @@ public class ConsentService {
      * API 4 — Revoke a specific user's consent for a specific client.
      */
     public void revokeUserConsent(String userId, String clientId) {
-        roleValidator.requireSuperAdmin();
+        roleValidator.requireAdminAccess();
         keycloakSyncService.revokeUserConsent(userId, clientId);
         log.info("Revoked consent for user: {} and client: {}", userId, clientId);
     }
@@ -125,7 +125,7 @@ public class ConsentService {
      * Returns the number of consents revoked.
      */
     public int revokeAllConsentsForClient(String clientId) {
-        roleValidator.requireSuperAdmin();
+        roleValidator.requireAdminAccess();
 
         List<KeycloakUserRepresentation> users = keycloakSyncService.listAllUsers();
         int revoked = 0;

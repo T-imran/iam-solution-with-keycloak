@@ -82,27 +82,37 @@ public class UserRoleService {
             }
         }
 
-        // Group-inherited assignments — resolve from the user's groups
+        // Group-inherited assignments — /users/{id}/groups returns metadata only (no clientRoles).
+        // Must call /groups/{id}/role-mappings per group to get full role representations with IDs.
         List<KeycloakGroupRepresentation> groups =
                 keycloakSyncService.getUserGroups(keycloakId);
 
         for (KeycloakGroupRepresentation group : groups) {
-            if (group.getClientRoles() == null || group.getClientRoles().isEmpty()) {
+            KeycloakUserRoleMappingRepresentation groupMappings =
+                    keycloakSyncService.getGroupRoleMappings(group.getId());
+
+            if (groupMappings.getClientMappings() == null) {
                 continue;
             }
-            for (Map.Entry<String, List<String>> entry :
-                    group.getClientRoles().entrySet()) {
 
-                String clientId = entry.getKey();
-                entry.getValue().forEach(roleName ->
-                        result.add(UserRoleResponse.builder()
-                                .roleName(roleName)
-                                .clientId(clientId)
-                                .source(UserRoleResponse.RoleSource.GROUP)
-                                .groupName(group.getName())
-                                .groupId(group.getId())
-                                .build())
-                );
+            for (Map.Entry<String, KeycloakUserRoleMappingRepresentation.ClientMapping> entry :
+                    groupMappings.getClientMappings().entrySet()) {
+
+                KeycloakUserRoleMappingRepresentation.ClientMapping clientMapping =
+                        entry.getValue();
+
+                if (clientMapping.getMappings() != null) {
+                    clientMapping.getMappings().forEach(role ->
+                            result.add(UserRoleResponse.builder()
+                                    .roleId(role.getId())
+                                    .roleName(role.getName())
+                                    .clientId(clientMapping.getId())
+                                    .source(UserRoleResponse.RoleSource.GROUP)
+                                    .groupName(group.getName())
+                                    .groupId(group.getId())
+                                    .build())
+                    );
+                }
             }
         }
 

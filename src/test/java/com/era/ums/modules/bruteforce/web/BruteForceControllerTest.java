@@ -1,10 +1,10 @@
-package com.era.ums.modules.credential.web;
+package com.era.ums.modules.bruteforce.web;
 
-import com.era.ums.modules.credential.dto.BruteForceConfigRequest;
-import com.era.ums.modules.credential.dto.BruteForceConfigResponse;
-import com.era.ums.modules.credential.dto.LockedUserResponse;
-import com.era.ums.modules.credential.dto.UserBruteForceStatusResponse;
-import com.era.ums.modules.credential.service.BruteForceService;
+import com.era.ums.modules.bruteforce.dto.BruteForceConfigRequest;
+import com.era.ums.modules.bruteforce.dto.BruteForceConfigResponse;
+import com.era.ums.modules.bruteforce.dto.LockedUserResponse;
+import com.era.ums.modules.bruteforce.dto.UserBruteForceStatusResponse;
+import com.era.ums.modules.bruteforce.service.BruteForceService;
 import com.era.ums.shared.exception.AccessDeniedException;
 import com.era.ums.shared.response.PagedResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -45,7 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DisplayName("BruteForceController")
 class BruteForceControllerTest {
 
-    private static final String BASE_URL = "/api/v1/credentials/brute-force";
+    private static final String BASE_URL = "/api/v1/brute-force";
 
     @Autowired
     private MockMvc mockMvc;
@@ -243,11 +243,11 @@ class BruteForceControllerTest {
     }
 
     // -----------------------------------------------------------------------
-    // API 4 — DELETE /users/{userId}
+    // API 4 — DELETE /users/{userId}/unlock
     // -----------------------------------------------------------------------
 
     @Nested
-    @DisplayName("DELETE /users/{userId}")
+    @DisplayName("DELETE /users/{userId}/unlock")
     class UnlockUser {
 
         @Test
@@ -255,7 +255,7 @@ class BruteForceControllerTest {
         void shouldReturn200WithSuccessMessage() throws Exception {
             String userId = "user-abc-123";
 
-            mockMvc.perform(delete(BASE_URL + "/users/" + userId).with(jwt()))
+            mockMvc.perform(delete(BASE_URL + "/users/" + userId + "/unlock").with(jwt()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.success").value(true))
                     .andExpect(jsonPath("$.message").value("Brute force lock cleared for user"));
@@ -269,23 +269,23 @@ class BruteForceControllerTest {
             doThrow(new AccessDeniedException("Access denied"))
                     .when(bruteForceService).unlockUser(any());
 
-            mockMvc.perform(delete(BASE_URL + "/users/user-abc-123").with(jwt()))
+            mockMvc.perform(delete(BASE_URL + "/users/user-abc-123/unlock").with(jwt()))
                     .andExpect(status().isForbidden());
         }
     }
 
     // -----------------------------------------------------------------------
-    // API 5 — DELETE /users
+    // API 5 — DELETE /users/unlock
     // -----------------------------------------------------------------------
 
     @Nested
-    @DisplayName("DELETE /users")
+    @DisplayName("DELETE /users/unlock")
     class UnlockAllUsers {
 
         @Test
         @DisplayName("should return 200 with success message after unlocking all users")
         void shouldReturn200WithSuccessMessage() throws Exception {
-            mockMvc.perform(delete(BASE_URL + "/users").with(jwt()))
+            mockMvc.perform(delete(BASE_URL + "/users/unlock").with(jwt()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.success").value(true))
                     .andExpect(jsonPath("$.message").value("Brute force lock cleared for all users"));
@@ -299,7 +299,7 @@ class BruteForceControllerTest {
             doThrow(new AccessDeniedException("Access denied"))
                     .when(bruteForceService).unlockAllUsers();
 
-            mockMvc.perform(delete(BASE_URL + "/users").with(jwt()))
+            mockMvc.perform(delete(BASE_URL + "/users/unlock").with(jwt()))
                     .andExpect(status().isForbidden());
         }
     }
