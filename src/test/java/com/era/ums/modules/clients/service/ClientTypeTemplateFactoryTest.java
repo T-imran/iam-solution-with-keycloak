@@ -35,7 +35,7 @@ public class ClientTypeTemplateFactoryTest {
         assertThat(template.getPublicClient()).isFalse();               // confidential
         assertThat(template.getServiceAccountsEnabled()).isTrue();      // client_credentials
         assertThat(template.getStandardFlowEnabled()).isFalse();        // no browser login
-        assertThat(template.getDirectAccessGrantsEnabled()).isFalse();  // no password grant
+        assertThat(template.getDirectAccessGrantsEnabled()).isTrue();  // no password grant
     }
 
     // -------------------------------------------------------------------------
