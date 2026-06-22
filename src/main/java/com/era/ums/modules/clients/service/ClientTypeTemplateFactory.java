@@ -50,7 +50,7 @@ public class ClientTypeTemplateFactory {
                 .publicClient(true)
                 .serviceAccountsEnabled(false)
                 .standardFlowEnabled(true)
-                .directAccessGrantsEnabled(true) // enable password grant
+                .directAccessGrantsEnabled(false) // enable password grant
                 .attributes(Map.of("ums-managed", "true"))
                 .build();
     }
